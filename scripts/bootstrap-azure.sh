@@ -205,8 +205,11 @@ assign_role "$(get_id PRINCIPAL_ID prod)" "$ROLE_READER" "$test_scope"
 assign_role "$(get_id PRINCIPAL_ID prod)" "$ROLE_ACR_PULL" "$test_scope"
 
 step "GitHub environments a secrets ($REPO)"
-gh api -X PUT "repos/$REPO/environments/test" --silent
-ok "environment test"
+gh api -X PUT "repos/$REPO/environments/test" --input - --silent \
+  <<<'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+gh api -X POST "repos/$REPO/environments/test/deployment-branch-policies" \
+  -f name=main -f type=branch --silent 2>/dev/null || true
+ok "environment test (nasadenie len z main)"
 
 production_body='{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
 if [[ "$APPROVER_SELF" == true ]]; then
