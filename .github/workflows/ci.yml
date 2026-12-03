@@ -1,0 +1,272 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: 10.0.x
+  NODE_VERSION: 24
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  dotnet:
+    name: "Build & unit tests (.NET)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build (warnings as errors)
+        run: dotnet build --no-restore --configuration Release -warnaserror
+
+      - name: Unit tests
+        run: |
+          # .NET 10 podporuje VSTest aj Microsoft.Testing.Platform — vyberieme podľa global.json.
+          if grep -qs '"Microsoft.Testing.Platform"' global.json; then
+            dotnet test --no-build --configuration Release \
+              --results-directory TestResults --report-xunit-trx
+          else
+            dotnet test --no-build --configuration Release \
+              --results-directory TestResults --logger "trx"
+          fi
+
+      - name: Test report
+        uses: dorny/test-reporter@v3
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        with:
+          name: "Unit tests (.NET)"
+          path: "**/TestResults/**/*.trx"
+          reporter: dotnet-trx
+          fail-on-empty: false
+
+  frontend:
+    name: "Frontend: lint, unit, build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/storefront
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/storefront/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Unit tests
+        run: npm test -- --watch=false
+        env:
+          CI: true
+
+      - name: Production build
+        run: npm run build
+
+  bicep:
+    name: "Bicep validate"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Bicep CLI
+        run: az bicep install && az bicep version
+
+      - name: Build & lint main.bicep
+        run: |
+          az bicep lint --file infra/main.bicep
+          az bicep build --file infra/main.bicep --outfile "$RUNNER_TEMP/main.json"
+
+      - name: Build parameter files (test, prod)
+        run: |
+          for env in test prod; do
+            az bicep build-params --file "infra/main.$env.bicepparam" --outfile "$RUNNER_TEMP/main.$env.parameters.json"
+            echo "✔ infra/main.$env.bicepparam"
+          done
+
+      - name: Summary
+        run: |
+          {
+            echo "### 🏗️ Bicep"
+            echo ""
+            echo "| Súbor | Stav |"
+            echo "|---|---|"
+            echo "| \`infra/main.bicep\` | ✅ build + lint |"
+            echo "| \`infra/main.test.bicepparam\` | ✅ |"
+            echo "| \`infra/main.prod.bicepparam\` | ✅ |"
+            echo ""
+            echo "Zdroje v šablóne: $(jq '[.. | objects | select(has("type") and has("apiVersion"))] | length' "$RUNNER_TEMP/main.json")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  integration:
+    name: "Integration: TeaPie + E2E"
+    needs: [dotnet, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: write
+    env:
+      # Aspire AppHost v CI: bez HTTPS dev certifikátu a bez prihlasovania do dashboardu.
+      ASPIRE_ALLOW_UNSECURED_TRANSPORT: "true"
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+      DOTNET_ENVIRONMENT: Development
+      GATEWAY_URL: http://localhost:5100
+      STOREFRONT_URL: http://localhost:4200
+      CI: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            src/storefront/package-lock.json
+            tests/e2e/package-lock.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Install TeaPie
+        run: dotnet tool install --global TeaPie.Tool
+
+      - name: Install storefront dependencies
+        run: npm ci
+        working-directory: src/storefront
+
+      - name: Install Playwright
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Start Zrnko (Aspire AppHost + Docker)
+        run: |
+          profile_args=()
+          if grep -qs '"http"' src/Zrnko.AppHost/Properties/launchSettings.json; then
+            profile_args=(--launch-profile http)
+          fi
+          nohup dotnet run --project src/Zrnko.AppHost "${profile_args[@]}" > "$RUNNER_TEMP/apphost.log" 2>&1 &
+          echo "APPHOST_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Wait for gateway & storefront
+        run: |
+          scripts/wait-for-url.sh "$GATEWAY_URL/health" 600
+          scripts/wait-for-url.sh "$STOREFRONT_URL" 300
+          docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+
+      - name: API tests (TeaPie)
+        run: teapie test tests/teapie --report-file "$RUNNER_TEMP/teapie-report.xml"
+
+      - name: TeaPie report
+        uses: dorny/test-reporter@v3
+        if: ${{ !cancelled() && hashFiles(format('{0}/teapie-report.xml', runner.temp)) != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        with:
+          name: "API tests (TeaPie)"
+          path: ${{ runner.temp }}/teapie-report.xml
+          reporter: java-junit
+          fail-on-empty: false
+
+      - name: E2E tests (Playwright)
+        working-directory: tests/e2e
+        run: npx playwright test
+        env:
+          BASE_URL: ${{ env.STOREFRONT_URL }}
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: |
+            tests/e2e/playwright-report/
+            tests/e2e/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload AppHost log
+        uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: apphost-log
+          path: ${{ runner.temp }}/apphost.log
+          retention-days: 7
+
+      - name: Stop Zrnko
+        if: ${{ always() }}
+        run: |
+          kill "${APPHOST_PID:-0}" 2>/dev/null || true
+          sleep 5
+          docker ps -q | xargs -r docker stop >/dev/null || true
+
+  dependency-review:
+    name: "Security: dependency review"
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Dependency review
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure

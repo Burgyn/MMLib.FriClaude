@@ -1,0 +1,389 @@
+name: Deploy
+
+# Build once, deploy many:
+#   image sa zbuildí raz (tag = git SHA) → test → smoke → (schválenie) → prod staging → smoke → swap
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      skip_production:
+        description: "Nasadiť len do testu"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # OIDC → Azure
+
+env:
+  DOTNET_VERSION: 10.0.x
+  NODE_VERSION: 24
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+  AZURE_CORE_OUTPUT: none
+  AZURE_EXTENSION_USE_DYNAMIC_INSTALL: yes_without_prompt
+  STOREFRONT_DIR: .storefront-dist
+
+jobs:
+  prepare:
+    name: "Prepare release"
+    # Nasadzujeme len commit, ktorému prešlo CI, a len z push-u do main v tomto repe.
+    # Repo je verejné: PR z forku s vetvou "main" by inak tiež spustil workflow_run.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+      suffix: ${{ steps.version.outputs.suffix }}
+      registry: ${{ steps.registry.outputs.login_server }}
+      registry_id: ${{ steps.registry.outputs.id }}
+    steps:
+      - name: Resolve version
+        id: version
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.workflow_run.head_commit.message || '' }}
+        run: |
+          suffix="v${GITHUB_RUN_NUMBER}-${SHA:0:7}"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 📦 Release \`$suffix\`"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | [\`${SHA:0:7}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA) ${COMMIT_MESSAGE%%$'\n'*} |"
+            echo "| Image tag | \`$SHA\` |"
+            echo "| Revízie | \`<app>--$suffix\` |"
+            echo "| Spustil | ${GITHUB_EVENT_NAME} · @${GITHUB_ACTOR} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Find container registry (test)
+        id: registry
+        run: |
+          read -r name server id < <(az acr list -g rg-zrnko-test --query "[0].[name, loginServer, id]" -o tsv | tr '\n' ' ')
+          [[ -n "$server" ]] || { echo "::error::V rg-zrnko-test nie je container registry — najprv spusti workflow Infra."; exit 1; }
+          echo "login_server=$server" >> "$GITHUB_OUTPUT"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Registry: $name ($server)"
+
+  images:
+    name: "Image · ${{ matrix.image }}"
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { image: zrnko-gateway, project: src/Zrnko.Gateway }
+          - { image: zrnko-catalog, project: src/Zrnko.Catalog.Api }
+          - { image: zrnko-orders, project: src/Zrnko.Orders.Api }
+          - { image: zrnko-warehouse, project: src/Zrnko.Warehouse.Api }
+          - { image: zrnko-loyalty, project: src/Zrnko.Loyalty.Api }
+          - { image: zrnko-invoicing, project: src/Zrnko.Invoicing.Api }
+          - { image: zrnko-notifications, project: src/Zrnko.Notifications.Worker }
+          - { image: zrnko-jobs, project: src/Zrnko.Jobs }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Login to ACR
+        run: az acr login --name "${REGISTRY%%.*}"
+        env:
+          REGISTRY: ${{ needs.prepare.outputs.registry }}
+
+      - name: Build & push container (dotnet publish /t:PublishContainer)
+        env:
+          REGISTRY: ${{ needs.prepare.outputs.registry }}
+          TAG: ${{ needs.prepare.outputs.sha }}
+          IMAGE: ${{ matrix.image }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          dotnet publish "$PROJECT" \
+            --configuration Release \
+            --os linux --arch x64 \
+            -t:PublishContainer \
+            -p:EnableSdkContainerSupport=true \
+            -p:ContainerRegistry="$REGISTRY" \
+            -p:ContainerRepository="$IMAGE" \
+            -p:ContainerImageTag="$TAG"
+          echo "✅ \`$REGISTRY/$IMAGE:${TAG:0:7}…\`" >> "$GITHUB_STEP_SUMMARY"
+
+  storefront:
+    name: "Build storefront"
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/storefront/package-lock.json
+
+      - name: Build (production)
+        working-directory: src/storefront
+        run: |
+          npm ci
+          npm run build
+
+      - name: Collect static files
+        run: |
+          index="$(find src/storefront/dist -name index.html -not -path '*/server/*' | head -n 1)"
+          [[ -n "$index" ]] || { echo "::error::index.html sa v src/storefront/dist nenašiel"; exit 1; }
+          mkdir -p "$STOREFRONT_DIR"
+          cp -R "$(dirname "$index")/." "$STOREFRONT_DIR/"
+          # SWA routing (SPA fallback, hlavičky), ak ho frontend nemá vlastný.
+          [[ -f "$STOREFRONT_DIR/staticwebapp.config.json" ]] || cp infra/static-web-app/staticwebapp.config.json "$STOREFRONT_DIR/"
+          rm -f "$STOREFRONT_DIR/config.json" # generuje sa pri deployi pre každé prostredie
+          echo "Storefront: $(find "$STOREFRONT_DIR" -type f | wc -l) súborov, $(du -sh "$STOREFRONT_DIR" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: storefront
+          path: ${{ env.STOREFRONT_DIR }}
+          include-hidden-files: true
+          retention-days: 30
+
+  deploy-test:
+    name: "Deploy · test"
+    needs: [prepare, images, storefront]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: test
+      url: ${{ steps.storefront.outputs.url }}
+    concurrency:
+      group: azure-test
+      cancel-in-progress: false
+    outputs:
+      gateway_url: ${{ steps.gateway.outputs.url }}
+      storefront_url: ${{ steps.storefront.outputs.url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy Container Apps
+        run: scripts/release.sh deploy test "$REGISTRY" "$TAG" "$SUFFIX"
+        env:
+          REGISTRY: ${{ needs.prepare.outputs.registry }}
+          TAG: ${{ needs.prepare.outputs.sha }}
+          SUFFIX: ${{ needs.prepare.outputs.suffix }}
+
+      - name: Resolve gateway URL
+        id: gateway
+        run: echo "url=https://$(az containerapp show -n ca-zrnko-gateway-test -g rg-zrnko-test --query properties.configuration.ingress.fqdn -o tsv)" >> "$GITHUB_OUTPUT"
+
+      - name: Download storefront
+        uses: actions/download-artifact@v8
+        with:
+          name: storefront
+          path: ${{ env.STOREFRONT_DIR }}
+
+      - name: Deploy storefront
+        id: storefront
+        uses: ./.github/actions/deploy-storefront
+        with:
+          environment: test
+          gateway-url: ${{ steps.gateway.outputs.url }}
+          artifact-path: ${{ env.STOREFRONT_DIR }}
+
+      - name: Summary
+        env:
+          GATEWAY_URL: ${{ steps.gateway.outputs.url }}
+          STOREFRONT_URL: ${{ steps.storefront.outputs.url }}
+        run: |
+          {
+            echo ""
+            echo "### 🌐 Test prostredie"
+            echo ""
+            echo "| | URL |"
+            echo "|---|---|"
+            echo "| Storefront | $STOREFRONT_URL |"
+            echo "| Gateway | $GATEWAY_URL |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  smoke-test:
+    name: "Smoke tests · test"
+    needs: deploy-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Smoke tests
+        run: scripts/smoke-test.sh "$GATEWAY_URL" "$STOREFRONT_URL"
+        env:
+          GATEWAY_URL: ${{ needs.deploy-test.outputs.gateway_url }}
+          STOREFRONT_URL: ${{ needs.deploy-test.outputs.storefront_url }}
+
+  production:
+    name: "Production · staging → swap"
+    needs: [prepare, smoke-test]
+    if: ${{ !inputs.skip_production }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: production # required reviewers = schválenie releasu
+      url: ${{ steps.storefront.outputs.url }}
+    concurrency:
+      group: azure-prod
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.prepare.outputs.sha }}
+      SUFFIX: ${{ needs.prepare.outputs.suffix }}
+      SOURCE_REGISTRY_ID: ${{ needs.prepare.outputs.registry_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: "Promote images: test ACR → prod ACR"
+        id: registry
+        run: |
+          read -r name server < <(az acr list -g rg-zrnko-prod --query "[0].[name, loginServer]" -o tsv | tr '\n' ' ')
+          echo "login_server=$server" >> "$GITHUB_OUTPUT"
+          echo "### 📦 Promote images → \`$server\`" >> "$GITHUB_STEP_SUMMARY"
+          for image in zrnko-gateway zrnko-catalog zrnko-orders zrnko-warehouse zrnko-loyalty zrnko-invoicing zrnko-notifications zrnko-jobs; do
+            # Rovnaký image (digest), ktorý prešiel testom — žiadny rebuild.
+            az acr import --name "$name" --registry "$SOURCE_REGISTRY_ID" \
+              --source "$image:$TAG" --image "$image:$TAG" --force
+            echo "- \`$image:${TAG:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: "Deploy staging revisions (0 % traffic)"
+        id: stage
+        run: scripts/release.sh stage prod "$REGISTRY" "$TAG" "$SUFFIX"
+        env:
+          REGISTRY: ${{ steps.registry.outputs.login_server }}
+
+      - name: "Smoke test: staging"
+        run: scripts/smoke-test.sh "$STAGING_URL"
+        env:
+          STAGING_URL: ${{ steps.stage.outputs.staging_url }}
+
+      - name: "Swap: staging → production"
+        id: swap
+        run: scripts/release.sh swap prod "$SUFFIX"
+
+      - name: Deploy workers & jobs
+        run: scripts/release.sh deploy-workers prod "$REGISTRY" "$TAG" "$SUFFIX"
+        env:
+          REGISTRY: ${{ steps.registry.outputs.login_server }}
+
+      - name: Resolve gateway URL
+        id: gateway
+        run: echo "url=https://$(az containerapp show -n ca-zrnko-gateway-prod -g rg-zrnko-prod --query properties.configuration.ingress.fqdn -o tsv)" >> "$GITHUB_OUTPUT"
+
+      - name: Download storefront
+        uses: actions/download-artifact@v8
+        with:
+          name: storefront
+          path: ${{ env.STOREFRONT_DIR }}
+
+      - name: Deploy storefront
+        id: storefront
+        uses: ./.github/actions/deploy-storefront
+        with:
+          environment: prod
+          gateway-url: ${{ steps.gateway.outputs.url }}
+          artifact-path: ${{ env.STOREFRONT_DIR }}
+
+      - name: "Smoke test: production"
+        run: scripts/smoke-test.sh "$GATEWAY_URL" "$STOREFRONT_URL"
+        env:
+          GATEWAY_URL: ${{ steps.gateway.outputs.url }}
+          STOREFRONT_URL: ${{ steps.storefront.outputs.url }}
+
+      - name: Deactivate old revisions
+        run: scripts/release.sh cleanup prod
+
+      - name: Discard staging revisions
+        # Staging neprešla smoke testom → production ostáva bez zmeny, staging revízie vypneme.
+        if: ${{ failure() && steps.stage.outcome != 'skipped' && steps.swap.outcome != 'success' }}
+        run: scripts/release.sh cleanup prod
+
+      - name: Summary
+        if: ${{ success() }}
+        env:
+          GATEWAY_URL: ${{ steps.gateway.outputs.url }}
+          STOREFRONT_URL: ${{ steps.storefront.outputs.url }}
+        run: |
+          {
+            echo ""
+            echo "### 🎉 Produkcia beží na \`$SUFFIX\`"
+            echo ""
+            echo "| | URL |"
+            echo "|---|---|"
+            echo "| Storefront | $STOREFRONT_URL |"
+            echo "| Gateway | $GATEWAY_URL |"
+            echo ""
+            echo "Predchádzajúca verzia ostáva aktívna s labelom \`previous\` → rollback: workflow **Rollback**."
+          } >> "$GITHUB_STEP_SUMMARY"

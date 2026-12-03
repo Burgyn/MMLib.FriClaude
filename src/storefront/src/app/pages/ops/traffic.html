@@ -1,0 +1,59 @@
+<div class="page container ops">
+  <h1 class="title">Simulácia nákupov</h1>
+  <p class="muted">
+    Interná stránka pre demo. Virtuálni zákazníci prechádzajú katalóg cez gateway a časť z nich objedná. Beží v tomto
+    prehliadači, takže karta musí ostať otvorená.
+  </p>
+
+  <form class="panel" (ngSubmit)="start()">
+    <div class="field">
+      <label for="shoppers">Počet nakupujúcich naraz: {{ shoppers() }}</label>
+      <input id="shoppers" name="shoppers" type="range" [min]="limits.shoppers.min" [max]="limits.shoppers.max" step="1"
+        [ngModel]="shoppers()" (ngModelChange)="shoppers.set(+$event)" />
+    </div>
+
+    <div class="field">
+      <label for="duration">Trvanie: {{ durationMinutes() }} min</label>
+      <input id="duration" name="duration" type="range" [min]="limits.durationMinutes.min" [max]="limits.durationMinutes.max" step="1"
+        [ngModel]="durationMinutes()" (ngModelChange)="durationMinutes.set(+$event)" />
+    </div>
+
+    <div class="field">
+      <label for="orders">Koľko návštev skončí objednávkou: {{ orderPercent() }} %</label>
+      <input id="orders" name="orders" type="range" min="0" max="100" step="5"
+        [ngModel]="orderPercent()" (ngModelChange)="orderPercent.set(+$event)" />
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn btn--accent">{{ sim.running() ? 'Spustiť znova' : 'Spustiť' }}</button>
+      <button type="button" class="btn" (click)="stop()" [disabled]="!sim.running()">Zastaviť</button>
+    </div>
+
+    @if (sim.running()) {
+      <p class="msg ui" role="status">
+        Beží: {{ sim.settings()?.shoppers }} nakupujúcich, zostáva {{ remaining() }}
+      </p>
+    }
+
+    <dl class="stats ui">
+      <div><dt>Návštevy</dt><dd>{{ sim.stats().sessions }}</dd></div>
+      <div><dt>Požiadavky</dt><dd>{{ sim.stats().requests }}</dd></div>
+      <div><dt>Zlyhané požiadavky</dt><dd [class.is-error]="sim.stats().failedRequests > 0">{{ sim.stats().failedRequests }}</dd></div>
+      <div><dt>Priemerná odozva</dt><dd>{{ sim.avgLatencyMs() }} ms</dd></div>
+      <div><dt>Objednávky</dt><dd>{{ sim.stats().ordersPlaced }}</dd></div>
+      <div><dt>Zlyhané objednávky</dt><dd [class.is-error]="sim.stats().ordersRejected > 0">{{ sim.stats().ordersRejected }}</dd></div>
+    </dl>
+
+    @if (sim.events().length > 0) {
+      <ul class="events ui">
+        @for (e of sim.events(); track e.at + e.text) {
+          <li [class.is-error]="!e.ok"><time>{{ e.at | date: 'HH:mm:ss' }}</time> {{ e.text }}</li>
+        }
+      </ul>
+    }
+  </form>
+
+  <h2 class="subtitle">Chaos na sklade</h2>
+  <p class="muted">Latencia a chybovosť služby warehouse. Platí hneď, aj počas bežiacej simulácie.</p>
+  <app-chaos-panel />
+</div>

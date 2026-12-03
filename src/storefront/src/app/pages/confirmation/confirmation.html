@@ -1,0 +1,91 @@
+<div class="page container">
+  @if (order(); as o) {
+    <div class="top">
+      <div class="top__copy">
+        <h1 class="page-title">Ďakujeme, objednávka je prijatá.</h1>
+        <p class="lead">
+          Zrnká pre teba upražíme v najbližší utorok. Potvrdenie a faktúru posielame na e-mail.
+        </p>
+      </div>
+
+      <div class="ticket" data-testid="order-summary">
+        <span class="ticket__label ui">Číslo objednávky</span>
+        <span class="ticket__number" data-testid="order-number">{{ o.orderNumber }}</span>
+        <dl class="ticket__rows ui">
+          <div><dt>Spolu</dt><dd data-testid="order-total">{{ o.total | price }}</dd></div>
+          @if (o.placedAt) {
+            <div><dt>Prijatá</dt><dd>{{ date(o.placedAt) }}</dd></div>
+          }
+        </dl>
+      </div>
+    </div>
+
+    <section class="flow" aria-labelledby="flow-title">
+      <h2 class="flow__title" id="flow-title">Čo sa deje s objednávkou</h2>
+      <ol class="steps">
+        <li class="step is-done">
+          <span class="step__dot" aria-hidden="true"></span>
+          <div>
+            <p class="step__name">Objednávka prijatá</p>
+            <p class="step__text">Tovar je na sklade rezervovaný pre teba.</p>
+          </div>
+        </li>
+
+        <li class="step" [class.is-done]="earned() !== null" [class.is-waiting]="earned() === null && loyaltyPolling()">
+          <span class="step__dot" aria-hidden="true"></span>
+          <div>
+            <p class="step__name">Vernostné body</p>
+            @if (earned() !== null) {
+              <p class="step__text" data-testid="points-earned">
+                Pripísali sme ti {{ pointsLabel(earned()!) }}.
+                @if (tier(); as t) {
+                  Spolu máš <strong data-testid="loyalty-points">{{ pointsLabel(loyalty()!.points) }}</strong>
+                  a úroveň <strong data-testid="loyalty-tier">{{ t.name }}</strong>.
+                }
+              </p>
+            } @else if (loyaltyPolling()) {
+              <p class="step__text" aria-live="polite">Pripisujeme {{ pointsLabel(expectedPoints()) }}…</p>
+            } @else {
+              <p class="step__text">Body sa pripíšu o chvíľu. Stav nájdeš v časti <a class="link" routerLink="/ucet">Môj účet</a>.</p>
+            }
+          </div>
+        </li>
+
+        <li class="step" [class.is-done]="!!invoiceHref()" [class.is-waiting]="!invoiceHref() && invoicePolling()">
+          <span class="step__dot" aria-hidden="true"></span>
+          <div>
+            <p class="step__name">Faktúra</p>
+            @if (invoiceHref(); as href) {
+              <p class="step__text">
+                Faktúra {{ o.invoiceNumber }} je vystavená.
+              </p>
+              <a class="btn btn--ghost invoice" [href]="href" target="_blank" rel="noopener" data-testid="invoice-link">
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                Stiahnuť faktúru (PDF)
+              </a>
+            } @else if (invoicePolling()) {
+              <p class="step__text" aria-live="polite">Vystavujeme faktúru…</p>
+            } @else {
+              <p class="step__text">Faktúru ti pošleme e-mailom hneď, ako bude hotová.</p>
+            }
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <div class="actions">
+      <a class="btn" routerLink="/ucet">Pozrieť moje objednávky</a>
+      <a class="link" routerLink="/obchod">Pokračovať v nákupe</a>
+    </div>
+  } @else if (loadFailed()) {
+    <div class="notice" role="alert">
+      <strong>Objednávku sa nepodarilo načítať</strong>
+      <span>Ak si ju práve odoslal, nájdeš ju v časti <a class="link" routerLink="/ucet">Môj účet</a>.</span>
+    </div>
+  } @else {
+    <div aria-busy="true" class="loading">
+      <span class="skeleton" style="width: 60%; height: 4rem"></span>
+      <span class="skeleton" style="width: 40%; height: 1.2rem"></span>
+    </div>
+  }
+</div>

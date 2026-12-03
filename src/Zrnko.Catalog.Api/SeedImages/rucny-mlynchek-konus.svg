@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#E8E1D8"/>
+  <circle cx="400" cy="410" r="290" fill="#DBD1C4"/>
+  <path d="M120 690 Q400 650 680 690" stroke="#3B2A20" stroke-opacity="0.08" stroke-width="2" fill="none"/>
+  <ellipse cx="400" cy="668" rx="190" ry="18" fill="#3B2A20" fill-opacity="0.14"/>
+  <rect x="392" y="236" width="16" height="84" rx="6" fill="#6F6862"/>
+  <path d="M400 248 Q470 226 552 206" stroke="#3A3532" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <circle cx="556" cy="204" r="26" fill="#8E6744"/>
+  <circle cx="548" cy="196" r="8" fill="#FFFFFF" fill-opacity="0.25"/>
+  <ellipse cx="400" cy="318" rx="74" ry="16" fill="#E3DED7"/>
+  <rect x="326" y="318" width="148" height="190" fill="#CFC9C0"/>
+  <rect x="326" y="318" width="26" height="190" fill="#FFFFFF" fill-opacity="0.35"/>
+  <rect x="448" y="318" width="26" height="190" fill="#3B2A20" fill-opacity="0.08"/>
+  <rect x="326" y="372" width="148" height="10" fill="#B6AEA4"/>
+  <rect x="326" y="508" width="148" height="130" fill="#8E6744"/>
+  <ellipse cx="400" cy="638" rx="74" ry="16" fill="#8E6744"/>
+  <rect x="326" y="508" width="26" height="130" fill="#FFFFFF" fill-opacity="0.12"/>
+  <rect x="448" y="508" width="26" height="140" fill="#3B2A20" fill-opacity="0.12"/>
+  <rect x="326" y="504" width="148" height="8" fill="#6F5036"/>
+  <text x="400" y="460" text-anchor="middle" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="5" fill="#6F6862">ZRNKO</text>
+  <text x="400" y="580" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F6EFE6" fill-opacity="0.85">Kónus</text>
+</svg>

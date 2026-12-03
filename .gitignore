@@ -1,0 +1,52 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.DotSettings.user
+TestResults/
+*.trx
+*.coverage
+coverage*.xml
+artifacts/
+
+# Aspire
+.aspire/
+*.binlog
+
+# TeaPie
+**/.teapie/cache/
+**/.teapie/reports/
+**/.teapie/*.json.tmp
+teapie-report*.xml
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+npm-debug.log*
+yarn-error.log*
+.npm/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+
+# OS / misc
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+
+# Claude Code local settings
+.claude/settings.local.json

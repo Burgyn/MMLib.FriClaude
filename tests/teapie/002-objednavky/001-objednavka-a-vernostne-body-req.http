@@ -1,0 +1,22 @@
+# @name PlaceOrder
+## TEST-EXPECT-STATUS: [201]
+## TEST-HAS-HEADER: Location
+POST {{GatewayUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "{{CustomerEmail}}",
+  "customerName": "Jana Nováková",
+  "address": { "street": "Hlavná 12", "city": "Žilina", "zip": "010 01" },
+  "lines": [
+    { "productId": "{{BrazilProductId}}", "quantity": 2 },
+    { "productId": "{{GrinderProductId}}", "quantity": 1 }
+  ]
+}
+
+###
+
+# @name Loyalty
+## RETRY-STRATEGY: Eventual consistency
+## RETRY-UNTIL-TEST-PASS: Za objednávku pribudli vernostné body.
+GET {{GatewayUrl}}/api/loyalty/{{CustomerEmail}}

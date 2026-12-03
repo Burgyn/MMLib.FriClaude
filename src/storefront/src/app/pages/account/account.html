@@ -1,0 +1,99 @@
+<div class="page container">
+  <div class="intro">
+    <h1 class="page-title">Môj účet</h1>
+    <p class="lead">Zadaj e-mail, ktorý si použil pri nákupe. Ukážeme ti objednávky a vernostné body.</p>
+
+    <form class="lookup" (ngSubmit)="submit()">
+      <div class="field">
+        <label for="account-email">E-mail</label>
+        <div class="lookup__row">
+          <input id="account-email" name="email" class="input" type="email" autocomplete="email"
+            [ngModel]="draft()" (ngModelChange)="draft.set($event)" data-testid="account-email" />
+          <button type="submit" class="btn" data-testid="account-submit">Zobraziť</button>
+        </div>
+        @if (emailError()) {
+          <span class="field-error" role="alert">Toto nevyzerá ako e-mail. Skontroluj ho.</span>
+        }
+      </div>
+    </form>
+  </div>
+
+  @if (email()) {
+    <div class="grid">
+      <section class="loyalty" aria-labelledby="loyalty-title">
+        <h2 class="visually-hidden" id="loyalty-title">Vernostné body</h2>
+        @if (loyalty.value(); as l) {
+          <p class="loyalty__label ui">Vernostné body</p>
+          <p class="loyalty__points" data-testid="account-points">{{ l.points }}</p>
+          @if (tier(); as t) {
+            <div class="tier">
+              <span class="tier__beans" aria-hidden="true">
+                @for (r of ranks; track r) {
+                  <app-bean-mark class="tier__bean" [class.is-on]="r <= t.rank" />
+                }
+              </span>
+              <span class="tier__name ui" data-testid="account-tier">{{ l.tier || t.name }}</span>
+            </div>
+            @if (t.nextName) {
+              <div class="progress" role="progressbar" [attr.aria-valuenow]="l.points" [attr.aria-valuemin]="t.min"
+                [attr.aria-valuemax]="t.nextAt" [attr.aria-label]="'Postup k úrovni ' + t.nextName">
+                <span [style.width.%]="t.progress * 100"></span>
+              </div>
+              <p class="loyalty__next">Do úrovne {{ t.nextName }} ti chýba {{ pointsLabel(t.pointsToNext) }}.</p>
+            } @else {
+              <p class="loyalty__next">Máš najvyššiu úroveň. Ďakujeme, že piješ s nami.</p>
+            }
+          }
+
+          @if (l.history.length) {
+            <h3 class="sub">História bodov</h3>
+            <ul class="history ui" data-testid="loyalty-history">
+              @for (h of l.history; track h.orderNumber + h.at) {
+                <li><span>{{ h.orderNumber }}<small>{{ date(h.at) }}</small></span><strong>+{{ h.points }}</strong></li>
+              }
+            </ul>
+          } @else {
+            <p class="loyalty__next">Za každé celé euro nákupu dostaneš jeden bod.</p>
+          }
+        } @else if (loyalty.isLoading()) {
+          <span class="skeleton" style="height: 14rem"></span>
+        } @else if (loyalty.error()) {
+          <div class="notice"><strong>Body teraz nevieme načítať</strong><span>Vernostný program neodpovedá, skús to o chvíľu.</span></div>
+        }
+      </section>
+
+      <section class="orders" aria-labelledby="orders-title">
+        <h2 class="orders__title" id="orders-title">Objednávky</h2>
+        @if (orders.isLoading()) {
+          @for (i of [1, 2, 3]; track i) {
+            <span class="skeleton" style="height: 4.5rem; margin-top: 1rem"></span>
+          }
+        } @else if (orders.error()) {
+          <div class="notice"><strong>Objednávky teraz nevieme načítať</strong><span>Skús to o chvíľu znova.</span></div>
+        } @else {
+          <ul class="order-list">
+            @for (o of sortedOrders(); track o.id) {
+              <li class="order" data-testid="account-order">
+                <div>
+                  <p class="order__number ui">{{ o.orderNumber }}</p>
+                  <p class="order__meta">{{ date(o.placedAt) }}</p>
+                </div>
+                <span class="order__total ui">{{ o.total | price }}</span>
+                @if (invoiceHref(o.invoiceUrl); as href) {
+                  <a class="link order__inv" [href]="href" target="_blank" rel="noopener">Faktúra (PDF)</a>
+                } @else {
+                  <span class="order__inv muted ui">Faktúra sa pripravuje</span>
+                }
+              </li>
+            } @empty {
+              <li class="empty">
+                <p>Na tento e-mail zatiaľ nemáme žiadnu objednávku.</p>
+                <a class="btn btn--accent" routerLink="/obchod">Vybrať prvú kávu</a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  }
+</div>

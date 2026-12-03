@@ -1,0 +1,9 @@
+# @name Detail
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/catalog/products/etiopia-yirgacheffe
+
+###
+
+# @name Missing
+## TEST-EXPECT-STATUS: [404]
+GET {{GatewayUrl}}/api/catalog/products/neexistujuci-produkt

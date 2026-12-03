@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup Condition="'$(ContainerRepository)' != ''">
+    <EnableSdkContainerSupport>true</EnableSdkContainerSupport>
+    <ContainerImageTags>latest</ContainerImageTags>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(ContainerRepository)' != ''">
+    <ContainerPort Include="8080" Type="tcp" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,25 @@
+# @name SoldOut
+## TEST-EXPECT-STATUS: [409]
+POST {{GatewayUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "teapie-sold-out@example.com",
+  "customerName": "Eva Poláková",
+  "address": { "street": "Kvetná 8", "city": "Trenčín", "zip": "911 01" },
+  "lines": [{ "productId": "{{GeishaProductId}}", "quantity": 1 }]
+}
+
+###
+
+# @name Invalid
+## TEST-EXPECT-STATUS: [400]
+POST {{GatewayUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "nie-je-email",
+  "customerName": "E",
+  "address": { "street": "", "city": "Trenčín", "zip": "123" },
+  "lines": []
+}

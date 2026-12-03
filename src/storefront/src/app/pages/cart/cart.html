@@ -1,0 +1,45 @@
+<div class="page container">
+  <h1 class="page-title">Košík</h1>
+
+  @if (cart.isEmpty()) {
+    <div class="empty">
+      <p class="empty__title">Košík je zatiaľ prázdny.</p>
+      <p class="muted">Vyber si kávu, ktorú sme upražili tento týždeň.</p>
+      <a class="btn btn--accent" routerLink="/obchod">Prejsť do obchodu</a>
+    </div>
+  } @else {
+    <div class="layout">
+      <ul class="lines" aria-label="Položky v košíku">
+        @for (line of cart.lines(); track line.productId) {
+          <li class="line" data-testid="cart-line">
+            <a class="line__img" [routerLink]="['/produkt', line.slug]" tabindex="-1" aria-hidden="true">
+              <app-product-image [src]="line.imageUrl" [alt]="line.name" />
+            </a>
+            <div class="line__info">
+              <a class="line__name" [routerLink]="['/produkt', line.slug]">{{ line.name }}</a>
+              <span class="line__meta ui">{{ line.price | price }} za kus@if (line.weightGrams) {, {{ weight(line.weightGrams) }}}</span>
+              <button type="button" class="line__remove ui" (click)="cart.remove(line.productId)">Odstrániť</button>
+            </div>
+            <app-quantity-stepper class="line__qty" [value]="line.quantity" [min]="0" [label]="'Množstvo ' + line.name"
+              (changed)="cart.setQuantity(line.productId, $event)" />
+            <span class="line__sum ui">{{ line.price * line.quantity | price }}</span>
+          </li>
+        }
+      </ul>
+
+      <aside class="summary" aria-label="Súhrn objednávky">
+        <dl class="summary__rows ui">
+          <div><dt>Medzisúčet</dt><dd>{{ cart.total() | price }}</dd></div>
+          <div><dt>Doprava</dt><dd>{{ missingForFree() === 0 ? 'zdarma' : 'podľa výberu' }}</dd></div>
+          <div class="summary__total"><dt>Spolu</dt><dd data-testid="cart-total">{{ cart.total() | price }}</dd></div>
+        </dl>
+        @if (missingForFree() > 0) {
+          <p class="summary__hint">Do dopravy zdarma ti chýba {{ missingForFree() | price }}.</p>
+        }
+        <p class="summary__hint">Za tento nákup získaš {{ points() }} do vernostného programu.</p>
+        <a class="btn btn--accent btn--block" routerLink="/pokladna" data-testid="go-checkout">Pokračovať k pokladni</a>
+        <a class="link summary__back" routerLink="/obchod">Pokračovať v nákupe</a>
+      </aside>
+    </div>
+  }
+</div>

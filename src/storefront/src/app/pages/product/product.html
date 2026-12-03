@@ -1,0 +1,99 @@
+<div class="page container">
+  @if (product.value(); as p) {
+    <nav class="crumbs ui" aria-label="Omrvinková navigácia">
+      <a routerLink="/obchod">Obchod</a>
+      <span aria-hidden="true">/</span>
+      @if (category(); as c) {
+        <a routerLink="/obchod" [queryParams]="{ kategoria: c.slug }">{{ c.name }}</a>
+        <span aria-hidden="true">/</span>
+      }
+      <span aria-current="page">{{ p.name }}</span>
+    </nav>
+
+    <div class="detail">
+      <div class="detail__media">
+        <app-product-image [src]="p.imageUrl" [alt]="p.name" [eager]="true" />
+        @if (!p.inStock) {
+          <span class="badge" data-testid="out-of-stock">Vypredané</span>
+        }
+      </div>
+
+      <div class="detail__info">
+        <h1 class="name" data-testid="product-name">{{ p.name }}</h1>
+        <p class="short">{{ p.shortDescription }}</p>
+
+        <dl class="specs ui">
+          @if (p.origin) {
+            <div><dt>Pôvod</dt><dd>{{ p.origin }}</dd></div>
+          }
+          @if (p.roastLevel) {
+            <div><dt>Praženie</dt><dd><app-roast-meter [level]="p.roastLevel" /></dd></div>
+          }
+          @if (p.tastingNotes.length) {
+            <div><dt>V šálke</dt><dd class="notes">{{ p.tastingNotes.join(', ') }}</dd></div>
+          }
+          @if (p.weightGrams) {
+            <div><dt>Balenie</dt><dd>{{ weight(p.weightGrams) }}</dd></div>
+          }
+        </dl>
+
+        <div class="buy">
+          <p class="price ui" data-testid="product-price">{{ p.price | price }}</p>
+          @if (p.inStock) {
+            <div class="buy__row">
+              <app-quantity-stepper [value]="quantity()" (changed)="quantity.set($event)" />
+              <button type="button" class="btn btn--accent buy__btn" (click)="add()" data-testid="add-to-cart">
+                Pridať do košíka
+              </button>
+            </div>
+            <p class="buy__status ui" aria-live="polite">
+              @if (added(); as n) {
+                <span class="ok">Pridali sme {{ n }} ks do košíka.</span>
+                <a class="link" routerLink="/kosik">Prejsť do košíka</a>
+              } @else if (inCart()) {
+                <span class="muted">V košíku už máš {{ inCart() }} ks.</span>
+              }
+            </p>
+          } @else {
+            <button type="button" class="btn btn--block" disabled>Momentálne vypredané</button>
+            <p class="buy__status ui muted">Novú dávku pražíme v utorok. Zatiaľ skús inú kávu z ponuky.</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (p.description) {
+      <section class="story" aria-labelledby="story-title">
+        <h2 class="story__title" id="story-title">O tejto káve</h2>
+        <div class="story__text">
+          @for (para of p.description.split('\n'); track $index) {
+            @if (para.trim()) {
+              <p>{{ para }}</p>
+            }
+          }
+        </div>
+      </section>
+    }
+  } @else if (product.isLoading()) {
+    <div class="detail" aria-busy="true">
+      <span class="skeleton detail__media sk-img"></span>
+      <div class="detail__info">
+        <span class="skeleton sk-line" style="width: 80%; height: 3.2rem"></span>
+        <span class="skeleton sk-line" style="width: 60%"></span>
+        <span class="skeleton sk-line" style="width: 90%; height: 9rem"></span>
+        <span class="skeleton sk-line" style="width: 40%; height: 3rem"></span>
+      </div>
+    </div>
+  } @else if (notFound()) {
+    <div class="missing">
+      <h1 class="page-title">Táto káva už nie je v ponuke.</h1>
+      <p class="muted">Možno sme ju vypili. Pozri sa, čo práve pražíme.</p>
+      <a class="btn" routerLink="/obchod">Prejsť do obchodu</a>
+    </div>
+  } @else {
+    <div class="notice" role="alert">
+      <strong>Produkt sa nepodarilo načítať</strong>
+      <span>Katalóg momentálne neodpovedá. Skús obnoviť stránku.</span>
+    </div>
+  }
+</div>

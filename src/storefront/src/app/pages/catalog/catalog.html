@@ -1,0 +1,58 @@
+<div class="page container">
+  <header class="head">
+    <h1 class="page-title">{{ activeCategory()?.name ?? 'Celá ponuka' }}</h1>
+    <p class="head__lead">
+      {{ activeCategory()?.description ?? 'Zrnková káva na espresso aj filter, sypané čaje a pomôcky, s ktorými ich doma pripravíš.' }}
+    </p>
+  </header>
+
+  <div class="toolbar">
+    <nav class="filters ui" aria-label="Kategórie">
+      <a [routerLink]="[]" [queryParams]="{ kategoria: null }" queryParamsHandling="merge" [class.is-active]="!kategoria()">Všetko</a>
+      @for (c of categories.value() ?? []; track c.id) {
+        <a [routerLink]="[]" [queryParams]="{ kategoria: c.slug }" queryParamsHandling="merge"
+          [class.is-active]="kategoria() === c.slug" [attr.aria-current]="kategoria() === c.slug ? 'page' : null">{{ c.name }}</a>
+      }
+    </nav>
+
+    <form class="search" role="search" (submit)="$event.preventDefault(); applySearch()">
+      <label class="visually-hidden" for="search">Hľadať v ponuke</label>
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <path d="M13 13l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+      <input id="search" class="input" type="search" placeholder="Hľadať, napr. Etiópia alebo čokoláda"
+        autocomplete="off" [value]="query()" (input)="onSearch($any($event.target).value)" data-testid="search" />
+    </form>
+  </div>
+
+  @if (products.error()) {
+    <div class="notice" role="alert">
+      <strong>Ponuku sa nepodarilo načítať</strong>
+      <span>Katalóg momentálne neodpovedá. <button type="button" class="retry link" (click)="products.reload()">Skúsiť znova</button></span>
+    </div>
+  } @else {
+    <p class="count ui" aria-live="polite">
+      @if (!products.isLoading()) {
+        {{ resultLabel() }}@if (hladat()) { pre „{{ hladat() }}“}
+      }
+    </p>
+    <div class="grid" [attr.aria-busy]="products.isLoading()">
+      @if (products.isLoading()) {
+        @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+          <app-product-card-skeleton />
+        }
+      } @else {
+        @for (p of products.value() ?? []; track p.id) {
+          <app-product-card [product]="p" />
+        } @empty {
+          <div class="empty">
+            <p class="empty__title">Nič sme nenašli.</p>
+            <p class="muted">Skús iné slovo, napríklad krajinu pôvodu alebo chuť, ktorú máš rád.</p>
+            <button type="button" class="btn btn--ghost" (click)="clearSearch()">Zobraziť celú ponuku</button>
+          </div>
+        }
+      }
+    </div>
+  }
+</div>

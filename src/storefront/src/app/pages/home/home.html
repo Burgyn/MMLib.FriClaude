@@ -1,0 +1,106 @@
+<section class="hero container">
+  <div class="hero__copy">
+    <h1 class="hero__title">Káva, ktorú sme upražili tento týždeň.</h1>
+    <p class="hero__lead">
+      Zrnko je malá pražiareň v Žiline. Kávu kupujeme priamo od farmárov, pražíme ju v utorok
+      a v stredu už putuje k tebe. Žiadne sklady plné starých zŕn.
+    </p>
+    <div class="hero__actions">
+      <a class="btn btn--accent" routerLink="/obchod">Vybrať kávu</a>
+      <a class="link" routerLink="/obchod" [queryParams]="{ kategoria: 'pomocky' }">Pomôcky na prípravu</a>
+    </div>
+  </div>
+
+  <div class="hero__stage">
+    @if (hero(); as p) {
+      <a class="hero__image" [routerLink]="['/produkt', p.slug]" tabindex="-1" aria-hidden="true">
+        <app-product-image [src]="p.imageUrl" [alt]="p.name" [eager]="true" />
+      </a>
+      <article class="label" aria-labelledby="hero-name">
+        <p class="label__kicker ui">Tento týždeň z pražičky</p>
+        <h2 class="label__name" id="hero-name">
+          <a [routerLink]="['/produkt', p.slug]">{{ p.name }}</a>
+        </h2>
+        <dl class="label__specs ui">
+          <div><dt>Pôvod</dt><dd>{{ p.origin }}</dd></div>
+          @if (p.roastLevel) {
+            <div><dt>Praženie</dt><dd><app-roast-meter [level]="p.roastLevel" /></dd></div>
+          }
+          @if (p.tastingNotes.length) {
+            <div><dt>V šálke</dt><dd class="label__notes">{{ p.tastingNotes.join(', ') }}</dd></div>
+          }
+        </dl>
+        <div class="label__buy">
+          <span class="label__price ui">{{ p.price | price }} <small>/ {{ weight(p.weightGrams) }}</small></span>
+          <button type="button" class="btn" (click)="addHero(p)" [disabled]="!p.inStock">
+            {{ justAdded() ? 'Pridané do košíka' : 'Do košíka' }}
+          </button>
+        </div>
+      </article>
+    } @else if (products.isLoading()) {
+      <span class="skeleton hero__image hero__image--skeleton"></span>
+    } @else if (products.error()) {
+      <div class="hero__offline notice notice--calm">
+        <strong>Ponuku práve nevieme načítať</strong>
+        <span>Katalóg neodpovedá. Skús obnoviť stránku o chvíľu.</span>
+      </div>
+    }
+  </div>
+</section>
+
+<section class="cats container" aria-labelledby="cats-title">
+  <h2 class="section-title" id="cats-title">Čo u nás nájdeš</h2>
+  <ul class="cats__list">
+    @if (categories.value(); as cats) {
+      @for (c of cats; track c.id) {
+        <li>
+          <a class="cat" [routerLink]="'/obchod'" [queryParams]="{ kategoria: c.slug }" data-testid="category-link">
+            <app-category-glyph class="cat__glyph" [slug]="c.slug" />
+            <span class="cat__name">{{ c.name }}</span>
+            <span class="cat__desc">{{ c.description }}</span>
+            <span class="cat__count ui">{{ productsLabel(countByCategory().get(c.slug)) }}</span>
+          </a>
+        </li>
+      }
+    } @else if (categories.isLoading()) {
+      @for (i of [1, 2, 3, 4]; track i) {
+        <li><span class="skeleton cat--skeleton"></span></li>
+      }
+    }
+  </ul>
+</section>
+
+<section class="featured container" aria-labelledby="featured-title">
+  <div class="featured__head">
+    <h2 class="section-title" id="featured-title">Čerstvo upražené</h2>
+    <a class="link" routerLink="/obchod">Celá ponuka</a>
+  </div>
+  <div class="grid">
+    @if (products.isLoading()) {
+      @for (i of [1, 2, 3, 4]; track i) {
+        <app-product-card-skeleton />
+      }
+    } @else {
+      @for (p of featured(); track p.id) {
+        <app-product-card [product]="p" />
+      }
+    }
+  </div>
+</section>
+
+<section class="story">
+  <div class="container story__inner">
+    <h2 class="story__title">Pražíme po dvanásť kíl, nie po tonách.</h2>
+    <div class="story__body">
+      <p>
+        Malá dávka znamená, že každú kávu ochutnáme skôr, ako ju zabalíme. Ak sa praženie nepodarí,
+        nepošleme ho. Na každom vrecku nájdeš dátum praženia a meno farmy, odkiaľ zrnká pochádzajú.
+      </p>
+      <dl class="story__facts ui">
+        <div><dt>Utorok</dt><dd>pražíme celú týždennú ponuku</dd></div>
+        <div><dt>48 hodín</dt><dd>od praženia po tvoje dvere</dd></div>
+        <div><dt>1 bod za 1 €</dt><dd>vernostné body za každý nákup, bez registrácie</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>

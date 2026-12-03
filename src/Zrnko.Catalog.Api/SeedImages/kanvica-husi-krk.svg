@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#E8E1D8"/>
+  <circle cx="400" cy="410" r="290" fill="#DBD1C4"/>
+  <path d="M120 690 Q400 650 680 690" stroke="#3B2A20" stroke-opacity="0.08" stroke-width="2" fill="none"/>
+  <ellipse cx="400" cy="668" rx="190" ry="18" fill="#3B2A20" fill-opacity="0.14"/>
+  <ellipse cx="400" cy="640" rx="150" ry="20" fill="#3B3633"/>
+  <rect x="250" y="612" width="300" height="28" rx="10" fill="#3B3633"/>
+  <circle cx="400" cy="626" r="5" fill="#C8925B"/>
+  <path d="M290 380 Q284 600 320 608 L480 608 Q516 600 510 380 Z" fill="#2A2522"/>
+  <path d="M290 380 Q284 600 320 608 L334 608 Q304 580 312 380 Z" fill="#FFFFFF" fill-opacity="0.10"/>
+  <ellipse cx="400" cy="380" rx="110" ry="20" fill="#3A3431"/>
+  <ellipse cx="400" cy="372" rx="70" ry="12" fill="#2A2522"/>
+  <rect x="388" y="344" width="24" height="26" rx="8" fill="#8E6744"/>
+  <path d="M300 560 Q232 548 226 470 Q222 380 180 330" stroke="#2A2522" stroke-width="16" fill="none" stroke-linecap="round"/>
+  <path d="M180 330 L164 316" stroke="#2A2522" stroke-width="10" stroke-linecap="round"/>
+  <path d="M508 420 Q590 420 590 500 Q590 572 506 572" stroke="#8E6744" stroke-width="20" fill="none" stroke-linecap="round"/>
+  <text x="400" y="500" text-anchor="middle" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="5" fill="#C8925B">ZRNKO</text>
+</svg>

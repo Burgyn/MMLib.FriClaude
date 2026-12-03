@@ -1,0 +1,143 @@
+.page-title {
+  margin-bottom: 2.5rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .summary {
+    order: -1;
+  }
+}
+
+.form {
+  display: grid;
+  gap: 2rem;
+  max-width: 40rem;
+}
+
+fieldset {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 1rem;
+  padding: 0 0 0.6rem;
+  width: 100%;
+  border-bottom: 1.5px solid var(--roast);
+  font-family: var(--font-display);
+  font-weight: 780;
+  font-stretch: 112%;
+  font-size: var(--t-md);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem;
+  gap: 1rem;
+}
+
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field-hint {
+  font-family: var(--font-display);
+  font-size: var(--t-xs);
+  color: var(--roast-faint);
+}
+
+.submit {
+  min-height: 3.5rem;
+  font-size: var(--t-base);
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fine {
+  margin-top: -1rem;
+  font-size: var(--t-xs);
+  color: var(--roast-faint);
+  font-family: var(--font-display);
+}
+
+.summary {
+  position: sticky;
+  top: 6.5rem;
+  padding: 1.75rem;
+  background: var(--sage);
+  border-radius: var(--radius-img);
+}
+
+.summary__title {
+  font-size: var(--t-md);
+  font-stretch: 110%;
+}
+
+.summary__lines {
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  font-size: var(--t-sm);
+}
+
+.summary__lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.4rem;
+}
+
+.summary__lines li span:last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.summary__total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1.5px solid var(--roast);
+  font-weight: 800;
+  font-size: var(--t-md);
+}
+
+.summary__points {
+  margin-top: 0.75rem;
+  font-size: var(--t-sm);
+  color: var(--roast-soft);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}

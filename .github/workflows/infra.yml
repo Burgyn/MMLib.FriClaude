@@ -1,0 +1,109 @@
+name: Infra
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - "scripts/deploy-infra.sh"
+      - "scripts/get-app-state.sh"
+      - ".github/workflows/infra.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Prostredie"
+        type: choice
+        options: [test, prod]
+        default: test
+
+permissions:
+  contents: read
+  id-token: write # OIDC → Azure, žiadne uložené heslá
+
+env:
+  AZURE_CORE_OUTPUT: none
+  AZURE_EXTENSION_USE_DYNAMIC_INSTALL: yes_without_prompt
+
+jobs:
+  validate:
+    name: "Validate Bicep"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Bicep build & lint
+        run: |
+          az bicep install
+          az bicep lint --file infra/main.bicep
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          for env in test prod; do
+            az bicep build-params --file "infra/main.$env.bicepparam" --stdout > /dev/null
+          done
+          echo "✅ Bicep šablóna aj parametre (test, prod) sú validné" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: "Test · what-if & deploy"
+    needs: validate
+    if: ${{ github.event_name == 'push' || inputs.environment == 'test' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: test
+      url: ${{ steps.deploy.outputs.storefront_url }}
+    concurrency:
+      group: azure-test
+      cancel-in-progress: false
+    env:
+      ZRNKO_CHAOS_KEY: ${{ secrets.CHAOS_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: scripts/deploy-infra.sh what-if test
+
+      - name: Deploy
+        id: deploy
+        run: scripts/deploy-infra.sh deploy test
+
+  prod:
+    name: "Production · what-if & deploy"
+    needs: [validate, test]
+    # Push: po úspešnom teste. Manuálne: aj priamo (test job je vtedy skipped).
+    if: ${{ !cancelled() && needs.validate.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && inputs.environment == 'prod')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production # vyžaduje schválenie (required reviewers)
+      url: ${{ steps.deploy.outputs.storefront_url }}
+    concurrency:
+      group: azure-prod
+      cancel-in-progress: false
+    env:
+      ZRNKO_CHAOS_KEY: ${{ secrets.CHAOS_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: scripts/deploy-infra.sh what-if prod
+
+      - name: Deploy
+        id: deploy
+        run: scripts/deploy-infra.sh deploy prod

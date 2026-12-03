@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Zrnko.Warehouse.Api\Zrnko.Warehouse.Api.csproj" />
+  </ItemGroup>
+
+</Project>

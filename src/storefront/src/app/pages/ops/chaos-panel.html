@@ -1,0 +1,29 @@
+<form class="panel" (ngSubmit)="save()">
+  <div class="field">
+    <label for="key">X-Chaos-Key</label>
+    <input id="key" name="key" class="input" type="password" autocomplete="off" [ngModel]="key()" (ngModelChange)="key.set($event)" />
+  </div>
+
+  <div class="field">
+    <label for="latency">Latencia: {{ latencyMs() }} ms</label>
+    <input id="latency" name="latency" type="range" min="0" max="10000" step="250" [ngModel]="latencyMs()" (ngModelChange)="latencyMs.set(+$event)" />
+  </div>
+
+  <div class="field">
+    <label for="failure">Chybovosť: {{ failurePercent() }} %</label>
+    <input id="failure" name="failure" type="range" min="0" max="100" step="5" [ngModel]="failurePercent()" (ngModelChange)="failurePercent.set(+$event)" />
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn btn--ghost" (click)="load()" [disabled]="busy() || !key()">Načítať</button>
+    <button type="submit" class="btn btn--accent" [disabled]="busy() || !key()">Uložiť</button>
+    <button type="button" class="btn" (click)="reset()" [disabled]="busy() || !key()">Vypnúť chaos</button>
+  </div>
+
+  @if (message(); as m) {
+    <p class="msg ui" [class.is-error]="!m.ok" role="status">{{ m.text }}</p>
+  }
+  @if (current(); as c) {
+    <p class="state ui">Aktuálne: latencia {{ c.latencyMs }} ms, chybovosť {{ c.failureRate * 100 | number: '1.0-0' }} %</p>
+  }
+</form>

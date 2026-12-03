@@ -1,0 +1,22 @@
+# @name Categories
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/catalog/categories
+
+###
+
+# @name AllProducts
+## TEST-EXPECT-STATUS: [200]
+## TEST-HAS-HEADER: Content-Type
+GET {{GatewayUrl}}/api/catalog/products
+
+###
+
+# @name FilterCoffee
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/catalog/products?category=filtrovana
+
+###
+
+# @name Search
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/catalog/products?search=etiopia

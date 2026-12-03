@@ -1,0 +1,181 @@
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .top {
+    grid-template-columns: 1fr;
+  }
+}
+
+.page-title {
+  max-width: 14ch;
+}
+
+.lead {
+  margin-top: 1.25rem;
+  font-size: var(--t-md);
+  color: var(--roast-soft);
+  max-width: 42ch;
+}
+
+/* The order "ticket" reuses the bag-label language from home */
+.ticket {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.6rem 1.75rem 1.4rem;
+  background: var(--kraft-soft);
+  border: 1.5px solid var(--roast);
+  border-radius: 6px;
+  box-shadow: 8px 8px 0 var(--roast);
+  transform: rotate(1.4deg);
+  animation: stamp 600ms var(--ease) both;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.06) rotate(-2deg);
+  }
+}
+
+.ticket__label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--cherry);
+}
+
+.ticket__number {
+  font-family: var(--font-display);
+  font-weight: 850;
+  font-stretch: 125%;
+  font-size: clamp(1.7rem, 3.3vw, 2.6rem);
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ticket__rows {
+  margin: 1rem 0 0;
+  border-top: 1.5px solid var(--roast);
+}
+
+.ticket__rows div {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.ticket__rows dt {
+  color: var(--roast-soft);
+}
+
+.ticket__rows dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.flow {
+  margin-top: clamp(3rem, 7vw, 5rem);
+  max-width: 44rem;
+}
+
+.flow__title {
+  font-size: var(--t-xl);
+  font-stretch: 112%;
+  font-weight: 800;
+}
+
+.steps {
+  list-style: none;
+  margin: 1.75rem 0 0;
+  padding: 0;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 1rem;
+  padding-bottom: 1.75rem;
+}
+
+.step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(1rem - 1px);
+  top: 1.6rem;
+  bottom: 0.2rem;
+  width: 2px;
+  background: var(--line);
+}
+
+.step.is-done:not(:last-child)::before {
+  background: var(--roast);
+}
+
+.step__dot {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--paper);
+}
+
+.step.is-done .step__dot {
+  border-color: var(--roast);
+  background: var(--roast)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3L15 7' fill='none' stroke='%23f5f5ef' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 1.1rem no-repeat;
+}
+
+.step.is-waiting .step__dot {
+  border-color: var(--cherry);
+  border-right-color: transparent;
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.step__name {
+  font-family: var(--font-display);
+  font-weight: 750;
+  font-size: var(--t-md);
+  font-stretch: 106%;
+  line-height: 2rem;
+}
+
+.step__text {
+  color: var(--roast-soft);
+}
+
+.step__text strong {
+  color: var(--roast);
+}
+
+.invoice {
+  margin-top: 0.9rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  margin-top: 2rem;
+}
+
+.loading {
+  display: grid;
+  gap: 1rem;
+}

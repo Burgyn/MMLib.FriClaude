@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#EADBC8"/>
+  <circle cx="400" cy="410" r="290" fill="#E0CCB4"/>
+  <path d="M120 690 Q400 650 680 690" stroke="#3B2A20" stroke-opacity="0.08" stroke-width="2" fill="none"/>
+  <ellipse cx="400" cy="668" rx="190" ry="18" fill="#3B2A20" fill-opacity="0.14"/>
+  <path d="M262 222 L538 222 Q554 430 548 642 Q400 662 252 642 Q246 430 262 222 Z" fill="#5C4434"/>
+  <path d="M262 222 Q246 430 252 642 Q290 650 318 652 Q300 430 304 222 Z" fill="#FFFFFF" fill-opacity="0.10"/>
+  <path d="M506 222 Q514 430 512 650 Q532 648 548 642 Q554 430 538 222 Z" fill="#3B2A20" fill-opacity="0.08"/>
+  <rect x="256" y="178" width="288" height="50" rx="6" fill="#47342A"/>
+  <path d="M256 186 L262 178 L268 186 L274 178 L280 186 L286 178 L292 186 L298 178 L304 186 L310 178 L316 186 L322 178 L328 186 L334 178 L340 186 L346 178 L352 186 L358 178 L364 186 L370 178 L376 186 L382 178 L388 186 L394 178 L400 186 L406 178 L412 186 L418 178 L424 186 L430 178 L436 186 L442 178 L448 186 L454 178 L460 186 L466 178 L472 186 L478 178 L484 186 L490 178 L496 186 L502 178 L508 186 L514 178 L520 186 L526 178 L532 186 L538 178 L544 186" fill="#47342A"/>
+  <rect x="256" y="214" width="288" height="6" fill="#3B2A20" fill-opacity="0.12"/>
+  <circle cx="400" cy="268" r="13" fill="#47342A"/>
+  <circle cx="400" cy="268" r="6" fill="#3B2A20" fill-opacity="0.25"/>
+  <rect x="288" y="320" width="224" height="250" rx="12" fill="#F6EFE6"/>
+  <rect x="300" y="332" width="200" height="226" rx="8" fill="none" stroke="#3E4E5E" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="400" y="364" text-anchor="middle" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="5" fill="#3E4E5E">ZRNKO</text>
+  <g transform="translate(400 418)">
+    <path d="M-44 22 L-14 -20 L4 4 L18 -12 L46 22 Z" fill="#3E4E5E"/>
+    <path d="M-14 -20 L-6 -9 L-14 -4 L-21 -10 Z" fill="#F6EFE6" fill-opacity="0.9"/>
+  </g>
+  <text x="400" y="480" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="700" letter-spacing="1.5" fill="#3B2A20">FATRA</text>
+  <text x="400" y="508" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#3B2A20" fill-opacity="0.8">espresso zmes</text>
+  <line x1="370" y1="526" x2="430" y2="526" stroke="#3E4E5E" stroke-width="1.5"/>
+  <text x="400" y="547" text-anchor="middle" font-family="'Helvetica Neue', Arial, sans-serif" font-size="12" letter-spacing="3" fill="#3B2A20" fill-opacity="0.75">250 G · ESPRESSO</text>
+</svg>

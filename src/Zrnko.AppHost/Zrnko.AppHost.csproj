@@ -1,0 +1,28 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>zrnko-apphost-6f1c2d3e</UserSecretsId>
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
+    <PackageReference Include="Aspire.Hosting.Azure.Storage" />
+    <PackageReference Include="Aspire.Hosting.JavaScript" />
+    <PackageReference Include="Aspire.Hosting.SqlServer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Zrnko.Contracts\Zrnko.Contracts.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\Zrnko.Catalog.Api\Zrnko.Catalog.Api.csproj" />
+    <ProjectReference Include="..\Zrnko.Gateway\Zrnko.Gateway.csproj" />
+    <ProjectReference Include="..\Zrnko.Invoicing.Api\Zrnko.Invoicing.Api.csproj" />
+    <ProjectReference Include="..\Zrnko.Jobs\Zrnko.Jobs.csproj" />
+    <ProjectReference Include="..\Zrnko.Loyalty.Api\Zrnko.Loyalty.Api.csproj" />
+    <ProjectReference Include="..\Zrnko.Notifications.Worker\Zrnko.Notifications.Worker.csproj" />
+    <ProjectReference Include="..\Zrnko.Orders.Api\Zrnko.Orders.Api.csproj" />
+    <ProjectReference Include="..\Zrnko.Warehouse.Api\Zrnko.Warehouse.Api.csproj" />
+  </ItemGroup>
+
+</Project>

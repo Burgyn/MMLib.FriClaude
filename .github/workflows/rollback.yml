@@ -1,0 +1,66 @@
+name: Rollback
+
+# Prepne produkčný traffic späť na predchádzajúcu revíziu (label `previous`), alebo na
+# konkrétny release podľa suffixu revízie (napr. v41-1a2b3c4). Bez rebuildu, za pár sekúnd.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Suffix revízie (napr. v41-1a2b3c4). Prázdne = revízia s labelom 'previous'."
+        type: string
+        required: false
+        default: ""
+
+concurrency:
+  group: azure-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AZURE_CORE_OUTPUT: none
+  AZURE_EXTENSION_USE_DYNAMIC_INSTALL: yes_without_prompt
+
+jobs:
+  rollback:
+    name: "Rollback · production"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ steps.gateway.outputs.url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate input
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [[ -n "$RELEASE" && ! "$RELEASE" =~ ^[a-z][a-z0-9-]{0,40}$ ]]; then
+            echo "::error::Neplatný suffix revízie: '$RELEASE'"
+            exit 1
+          fi
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: "Shift traffic: production → previous"
+        run: scripts/release.sh rollback prod "$RELEASE"
+        env:
+          RELEASE: ${{ inputs.release }}
+
+      - name: Resolve gateway URL
+        id: gateway
+        run: echo "url=https://$(az containerapp show -n ca-zrnko-gateway-prod -g rg-zrnko-prod --query properties.configuration.ingress.fqdn -o tsv)" >> "$GITHUB_OUTPUT"
+
+      - name: "Smoke test: production"
+        run: scripts/smoke-test.sh "$GATEWAY_URL"
+        env:
+          GATEWAY_URL: ${{ steps.gateway.outputs.url }}

@@ -1,0 +1,92 @@
+name: AI review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: "Check: Claude API key"
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Is ANTHROPIC_API_KEY configured?
+        id: check
+        env:
+          # Secrets nemožno použiť v `if:` na úrovni jobu, preto ich existenciu zistíme tu.
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [[ "$HAS_KEY" != "true" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=AI review preskočené::Secret ANTHROPIC_API_KEY nie je nastavený (alebo ide o PR z forku / Dependabot)."
+            echo "ℹ️ AI review preskočené — chýba secret \`ANTHROPIC_API_KEY\`." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$IS_DRAFT" == "true" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "ℹ️ AI review preskočené — PR je draft." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  review:
+    name: "Claude: code review"
+    needs: preflight
+    if: ${{ needs.preflight.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Review PR with Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Si senior reviewer v tíme, ktorý vyvíja eshop Zrnko (.NET 10 + Aspire, Angular 21,
+            Azure Container Apps). PR branch je už checkoutnutý v aktuálnom adresári.
+
+            Urob code review tohto pull requestu. Píš **po slovensky**, stručne a vecne.
+
+            Najprv si prečítaj `CLAUDE.md` (a `.claude/` pravidlá, ak existujú) a
+            `docs/demo-contract.md` — to sú tímové konvencie a kontrakt medzi službami.
+            Pozri si zmeny cez `gh pr diff ${{ github.event.pull_request.number }}`.
+
+            Zameraj sa na:
+            1. **Kvalitu a správnosť** — chyby v logike, edge cases, async/await, nullability,
+               chýbajúce testy pre novú logiku.
+            2. **Bezpečnosť** — injection, tajomstvá v kóde, chýbajúca validácia vstupov,
+               príliš široké oprávnenia (aj v Bicep a GitHub Actions).
+            3. **Udržiavateľnosť** — čitateľnosť, duplicity, zbytočná zložitosť, pomenovanie.
+            4. **Dodržanie konvencií** z `CLAUDE.md` a kontraktu (názvy služieb, env premenné,
+               API tvary, udalosti).
+
+            Pravidlá:
+            - Konkrétne problémy komentuj inline cez
+              `mcp__github_inline_comment__create_inline_comment` (s `confirmed: true`).
+            - Na záver pridaj jeden súhrnný komentár cez `gh pr comment` so štruktúrou:
+              **Zhrnutie**, **Musí sa opraviť**, **Odporúčania**, **Čo je dobré**.
+            - Nekomentuj drobnosti, ktoré rieši formatter alebo linter.
+            - Ak je PR v poriadku, napíš to jednou vetou — nevymýšľaj problémy.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Glob,Grep"

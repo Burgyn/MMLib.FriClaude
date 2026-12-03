@@ -1,0 +1,62 @@
+<a class="skip" href="#obsah">Preskočiť na obsah</a>
+
+<div class="strip ui">
+  <div class="container strip__inner">
+    <span>Pražíme každý utorok v Žiline, posielame do 48 hodín.</span>
+    <span class="strip__extra">Doprava zdarma od 40 €</span>
+  </div>
+</div>
+
+<header class="header">
+  <div class="container header__inner">
+    <a class="brand" routerLink="/" aria-label="Zrnko, domov">
+      <app-bean-mark class="brand__mark" />
+      <span class="brand__word">Zrnko</span>
+    </a>
+
+    <nav class="nav ui" aria-label="Hlavná navigácia">
+      <a routerLink="/obchod" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: false }">Obchod</a>
+      <a routerLink="/obchod" [queryParams]="{ kategoria: 'pomocky' }">Pomôcky</a>
+      <a routerLink="/ucet" routerLinkActive="is-active">Môj účet</a>
+      <a class="nav__cart" routerLink="/kosik" routerLinkActive="is-active" data-testid="nav-cart">
+        Košík
+        <span class="nav__count" [class.is-empty]="cart.count() === 0" aria-label="Počet kusov v košíku">{{ cart.count() }}</span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main id="obsah">
+  <router-outlet />
+</main>
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <div class="footer__brand">
+      <span class="footer__word">Zrnko</span>
+      <p>Malá pražiareň výberovej kávy. Kupujeme priamo od farmárov a pražíme v dávkach po dvanásť kíl.</p>
+    </div>
+    <div class="footer__cols ui">
+      <div>
+        <h2 class="footer__h">Obchod</h2>
+        <a routerLink="/obchod" [queryParams]="{ kategoria: 'zrnkova-kava' }">Zrnková káva</a>
+        <a routerLink="/obchod" [queryParams]="{ kategoria: 'filtrovana' }">Na filter</a>
+        <a routerLink="/obchod" [queryParams]="{ kategoria: 'caj' }">Čaj</a>
+        <a routerLink="/obchod" [queryParams]="{ kategoria: 'pomocky' }">Pomôcky</a>
+      </div>
+      <div>
+        <h2 class="footer__h">Zákazníci</h2>
+        <a routerLink="/ucet">Môj účet a vernostné body</a>
+        <a routerLink="/kosik">Košík</a>
+      </div>
+      <div>
+        <h2 class="footer__h">Pražiareň</h2>
+        <span>Univerzitná 1, Žilina</span>
+        <span>Výdaj po–pi 8:00–16:00</span>
+      </div>
+    </div>
+  </div>
+  <div class="container footer__legal ui">
+    <span>© {{ year }} Zrnko. Demo obchod pre prednášku na FRI UNIZA, objednávky sa neodosielajú.</span>
+  </div>
+</footer>

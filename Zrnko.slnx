@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Zrnko.AppHost/Zrnko.AppHost.csproj" />
+    <Project Path="src/Zrnko.ServiceDefaults/Zrnko.ServiceDefaults.csproj" />
+    <Project Path="src/Zrnko.Contracts/Zrnko.Contracts.csproj" />
+    <Project Path="src/Zrnko.Gateway/Zrnko.Gateway.csproj" />
+    <Project Path="src/Zrnko.Catalog.Api/Zrnko.Catalog.Api.csproj" />
+    <Project Path="src/Zrnko.Orders.Api/Zrnko.Orders.Api.csproj" />
+    <Project Path="src/Zrnko.Warehouse.Api/Zrnko.Warehouse.Api.csproj" />
+    <Project Path="src/Zrnko.Loyalty.Api/Zrnko.Loyalty.Api.csproj" />
+    <Project Path="src/Zrnko.Invoicing.Api/Zrnko.Invoicing.Api.csproj" />
+    <Project Path="src/Zrnko.Notifications.Worker/Zrnko.Notifications.Worker.csproj" />
+    <Project Path="src/Zrnko.Jobs/Zrnko.Jobs.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Zrnko.Catalog.Tests/Zrnko.Catalog.Tests.csproj" />
+    <Project Path="tests/Zrnko.Orders.Tests/Zrnko.Orders.Tests.csproj" />
+    <Project Path="tests/Zrnko.Warehouse.Tests/Zrnko.Warehouse.Tests.csproj" />
+    <Project Path="tests/Zrnko.Loyalty.Tests/Zrnko.Loyalty.Tests.csproj" />
+    <Project Path="tests/Zrnko.Invoicing.Tests/Zrnko.Invoicing.Tests.csproj" />
+    <Project Path="tests/Zrnko.Notifications.Tests/Zrnko.Notifications.Tests.csproj" />
+  </Folder>
+</Solution>

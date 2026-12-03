@@ -1,0 +1,90 @@
+<div class="page container">
+  <h1 class="page-title">Pokladňa</h1>
+
+  @if (cart.isEmpty() && !submitting()) {
+    <div class="empty">
+      <p class="muted">V košíku nemáš žiadny tovar, a tak nie je čo objednať.</p>
+      <a class="btn btn--accent" routerLink="/obchod">Prejsť do obchodu</a>
+    </div>
+  } @else {
+    <div class="layout">
+      <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <fieldset>
+          <legend>Kontakt</legend>
+          <div class="field">
+            <label for="name">Meno a priezvisko</label>
+            <input id="name" class="input" formControlName="customerName" autocomplete="name" data-testid="name" />
+            @if (invalid('customerName')) {
+              <span class="field-error">Napíš meno, na ktoré pošleme balík.</span>
+            }
+          </div>
+          <div class="field">
+            <label for="email">E-mail</label>
+            <input id="email" class="input" type="email" formControlName="customerEmail" autocomplete="email" data-testid="email" />
+            @if (invalid('customerEmail')) {
+              <span class="field-error">Zadaj platný e-mail, pošleme naň faktúru.</span>
+            }
+            <span class="field-hint">Na tento e-mail ti pripíšeme aj vernostné body.</span>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Doručovacia adresa</legend>
+          <div class="field">
+            <label for="street">Ulica a číslo</label>
+            <input id="street" class="input" formControlName="street" autocomplete="street-address" data-testid="street" />
+            @if (invalid('street')) {
+              <span class="field-error">Doplň ulicu a číslo domu.</span>
+            }
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="city">Mesto</label>
+              <input id="city" class="input" formControlName="city" autocomplete="address-level2" data-testid="city" />
+              @if (invalid('city')) {
+                <span class="field-error">Doplň mesto.</span>
+              }
+            </div>
+            <div class="field field--zip">
+              <label for="zip">PSČ</label>
+              <input id="zip" class="input" formControlName="zip" inputmode="numeric" autocomplete="postal-code" placeholder="010 01" data-testid="zip" />
+              @if (invalid('zip')) {
+                <span class="field-error">PSČ má päť číslic.</span>
+              }
+            </div>
+          </div>
+        </fieldset>
+
+        @if (error(); as e) {
+          <div class="notice" role="alert" data-testid="checkout-error" [attr.data-kind]="e.kind">
+            <strong>{{ e.title }}</strong>
+            <span>{{ e.message }}</span>
+            @if (e.kind === 'out-of-stock') {
+              <a class="link" routerLink="/kosik">Upraviť košík</a>
+            }
+          </div>
+        }
+
+        <button type="submit" class="btn btn--accent btn--block submit" [disabled]="submitting()" data-testid="place-order">
+          @if (submitting()) {
+            <span class="spinner" aria-hidden="true"></span> Odosielame objednávku
+          } @else {
+            Objednať a zaplatiť {{ cart.total() | price }}
+          }
+        </button>
+        <p class="fine">Toto je ukážkový obchod. Nič sa neplatí ani neposiela, faktúru si však stiahneš.</p>
+      </form>
+
+      <aside class="summary" aria-label="Zhrnutie objednávky">
+        <h2 class="summary__title">Tvoja objednávka</h2>
+        <ul class="summary__lines ui">
+          @for (l of cart.lines(); track l.productId) {
+            <li><span>{{ l.quantity }}× {{ l.name }}</span><span>{{ l.price * l.quantity | price }}</span></li>
+          }
+        </ul>
+        <div class="summary__total ui"><span>Spolu</span><span>{{ cart.total() | price }}</span></div>
+        <p class="summary__points">Získaš {{ points() }}.</p>
+      </aside>
+    </div>
+  }
+</div>

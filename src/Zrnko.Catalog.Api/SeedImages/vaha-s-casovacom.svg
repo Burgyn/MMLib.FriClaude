@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#E8E1D8"/>
+  <circle cx="400" cy="410" r="290" fill="#DBD1C4"/>
+  <path d="M120 690 Q400 650 680 690" stroke="#3B2A20" stroke-opacity="0.08" stroke-width="2" fill="none"/>
+  <ellipse cx="400" cy="668" rx="190" ry="18" fill="#3B2A20" fill-opacity="0.14"/>
+  <rect x="210" y="560" width="380" height="76" rx="18" fill="#2F2A27"/>
+  <rect x="210" y="560" width="380" height="20" rx="10" fill="#3D3734"/>
+  <rect x="236" y="548" width="328" height="16" rx="8" fill="#55504C"/>
+  <rect x="300" y="590" width="200" height="32" rx="6" fill="#171412"/>
+  <text x="352" y="613" text-anchor="middle" font-family="'Courier New', monospace" font-size="18" font-weight="700" fill="#E3B26F">18.0 g</text>
+  <text x="452" y="613" text-anchor="middle" font-family="'Courier New', monospace" font-size="18" font-weight="700" fill="#E3B26F">0:32</text>
+  <circle cx="264" cy="606" r="9" fill="#55504C"/>
+  <circle cx="536" cy="606" r="9" fill="#55504C"/>
+  <path d="M330 420 L470 420 L460 548 L340 548 Z" fill="#F6EFE6"/>
+  <path d="M330 420 L352 420 L360 548 L340 548 Z" fill="#FFFFFF" fill-opacity="0.6"/>
+  <path d="M470 446 Q530 452 520 496 Q512 530 462 520" stroke="#F6EFE6" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <ellipse cx="400" cy="420" rx="70" ry="10" fill="#6B4430"/>
+  <path d="M380 396 Q370 370 388 346 Q404 324 394 300" stroke="#B6AEA4" stroke-width="5" fill="none" stroke-linecap="round" stroke-opacity="0.8"/>
+  <path d="M414 396 Q406 376 420 356 Q432 338 424 318" stroke="#B6AEA4" stroke-width="5" fill="none" stroke-linecap="round" stroke-opacity="0.6"/>
+  <text x="400" y="490" text-anchor="middle" font-family="'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="5" fill="#B5654A">ZRNKO</text>
+</svg>

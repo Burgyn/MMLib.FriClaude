@@ -1,0 +1,37 @@
+# @name PlaceOrder
+## TEST-EXPECT-STATUS: [201]
+POST {{GatewayUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "{{CustomerEmail}}",
+  "customerName": "Peter Kováč",
+  "address": { "street": "Štúrova 3", "city": "Martin", "zip": "03601" },
+  "lines": [{ "productId": "{{BrazilProductId}}", "quantity": 1 }]
+}
+
+###
+
+# @name InvoiceByOrder
+## RETRY-STRATEGY: Eventual consistency
+## RETRY-UNTIL-STATUS: [200]
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/invoices/by-order/{{PlaceOrder.response.body.$.id}}
+
+###
+
+# @name InvoicePdf
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/invoices/{{InvoiceByOrder.response.body.$.id}}/pdf
+
+###
+
+# @name OrderDetail
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/orders/{{PlaceOrder.response.body.$.id}}
+
+###
+
+# @name CustomerOrders
+## TEST-EXPECT-STATUS: [200]
+GET {{GatewayUrl}}/api/orders?email={{CustomerEmail}}
