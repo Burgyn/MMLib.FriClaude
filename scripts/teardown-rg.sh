@@ -31,11 +31,20 @@ POLL_TIMES="${POLL_TIMES:-120}"
 output() { [[ -n "${GITHUB_OUTPUT:-}" ]] && echo "$1" >>"$GITHUB_OUTPUT"; return 0; }
 summary() { echo "$1"; [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "$1" >>"$GITHUB_STEP_SUMMARY"; return 0; }
 
-if [[ "$(az group exists -n "$RG")" != "true" ]]; then
-  summary "✅ $RG neexistuje, nie je čo mazať"
-  output "gone=true"
-  exit 0
-fi
+# -o tsv explicitne: workflow má AZURE_CORE_OUTPUT=none a bez neho by az nevypísal nič.
+exists="$(az group exists -n "$RG" -o tsv)"
+case "$exists" in
+  true) ;;
+  false)
+    summary "✅ $RG neexistuje, nie je čo mazať"
+    output "gone=true"
+    exit 0
+    ;;
+  *)
+    summary "❌ Nepodarilo sa zistiť, či $RG existuje (az vrátil '$exists')"
+    exit 1
+    ;;
+esac
 
 expires="$(az group show -n "$RG" --query "tags.expiresOn" -o tsv)"
 today="$(TZ=Europe/Bratislava date +%F)"
@@ -66,7 +75,7 @@ output "gone=true"
 # Identita, ktorou sme prihlásení, je v mazanej RG - počas mazania môže prestať fungovať,
 # preto chyby pri čakaní ignorujeme. Zmazanie je už prijaté.
 for _ in $(seq "$POLL_TIMES"); do
-  exists="$(az group exists -n "$RG" 2>/dev/null || echo unknown)"
+  exists="$(az group exists -n "$RG" -o tsv 2>/dev/null || echo unknown)"
   if [[ "$exists" == "false" ]]; then
     summary "🗑️ $RG zmazaná"
     exit 0
