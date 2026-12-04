@@ -49,7 +49,6 @@ jobs:
       sha: ${{ steps.version.outputs.sha }}
       suffix: ${{ steps.version.outputs.suffix }}
       registry: ${{ steps.registry.outputs.login_server }}
-      registry_id: ${{ steps.registry.outputs.id }}
     steps:
       - name: Resolve version
         id: version
@@ -81,10 +80,9 @@ jobs:
       - name: Find container registry (test)
         id: registry
         run: |
-          read -r name server id < <(az acr list -g rg-zrnko-test --query "[0].[name, loginServer, id]" -o tsv | paste -sd ' ' -) || true
+          read -r name server < <(az acr list -g rg-zrnko-test --query "[0].[name, loginServer]" -o tsv | paste -sd ' ' -) || true
           [[ -n "$server" ]] || { echo "::error::V rg-zrnko-test nie je container registry - najprv spusti workflow Infra."; exit 1; }
           echo "login_server=$server" >> "$GITHUB_OUTPUT"
-          echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "Registry: $name ($server)"
 
   images:
@@ -291,7 +289,6 @@ jobs:
     env:
       TAG: ${{ needs.prepare.outputs.sha }}
       SUFFIX: ${{ needs.prepare.outputs.suffix }}
-      SOURCE_REGISTRY_ID: ${{ needs.prepare.outputs.registry_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -310,11 +307,15 @@ jobs:
         run: |
           read -r name server < <(az acr list -g rg-zrnko-prod --query "[0].[name, loginServer]" -o tsv | paste -sd ' ' -) || true
           [[ -n "$server" ]] || { echo "::error::V rg-zrnko-prod nie je container registry - najprv spusti workflow Infra."; exit 1; }
+          # ID test registry sa nedá poslať ako output jobu: obsahuje ID subscription (secret) a GitHub ho zahodí.
+          # Prod identita má na rg-zrnko-test Reader + AcrPull, takže si ho nájde sama.
+          source_id="$(az acr list -g rg-zrnko-test --query "[0].id" -o tsv)"
+          [[ -n "$source_id" ]] || { echo "::error::V rg-zrnko-test nie je container registry, z ktorého by sa dali skopírovať image."; exit 1; }
           echo "login_server=$server" >> "$GITHUB_OUTPUT"
           echo "### 📦 Promote images → \`$server\`" >> "$GITHUB_STEP_SUMMARY"
           for image in zrnko-gateway zrnko-catalog zrnko-orders zrnko-warehouse zrnko-loyalty zrnko-invoicing zrnko-notifications zrnko-jobs; do
             # Rovnaký image (digest), ktorý prešiel testom — žiadny rebuild.
-            az acr import --name "$name" --registry "$SOURCE_REGISTRY_ID" \
+            az acr import --name "$name" --registry "$source_id" \
               --source "$image:$TAG" --image "$image:$TAG" --force
             echo "- \`$image:${TAG:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
           done
