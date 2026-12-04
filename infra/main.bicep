@@ -37,6 +37,10 @@ param placeholderJobImage string = 'mcr.microsoft.com/k8se/quickstart-jobs:lates
 @description('Minimálny počet replík pre každú službu.')
 param minReplicas object
 
+@description('''Cron jobu traffic (simulácia nákupov, UTC). Prázdny = len ručné spustenie, aby job
+neprebúdzal aplikácie a databázy, keď sa demo neukazuje.''')
+param trafficCron string = ''
+
 @description('Maximálny počet replík pre HTTP služby.')
 param maxReplicas int = 3
 
@@ -96,6 +100,8 @@ var services = [
     name: 'gateway'
     ingress: 'external'
     database: ''
+    // Service Bus subscriptions, ktoré služba číta (prebudia ju pri minReplicas 0).
+    subscriptions: []
     messaging: false
     blobs: false
     dependsOn: ['catalog', 'orders', 'warehouse', 'loyalty', 'invoicing']
@@ -104,6 +110,7 @@ var services = [
     name: 'catalog'
     ingress: 'internal'
     database: 'catalogdb'
+    subscriptions: []
     messaging: false
     blobs: true
     dependsOn: ['warehouse']
@@ -112,6 +119,7 @@ var services = [
     name: 'orders'
     ingress: 'internal'
     database: 'ordersdb'
+    subscriptions: []
     messaging: true
     blobs: false
     dependsOn: ['catalog', 'warehouse', 'invoicing']
@@ -120,6 +128,7 @@ var services = [
     name: 'warehouse'
     ingress: 'internal'
     database: 'warehousedb'
+    subscriptions: []
     messaging: false
     blobs: false
     dependsOn: []
@@ -128,6 +137,7 @@ var services = [
     name: 'loyalty'
     ingress: 'internal'
     database: 'loyaltydb'
+    subscriptions: [{ topic: 'orders', subscription: 'loyalty' }]
     messaging: true
     blobs: false
     dependsOn: []
@@ -136,6 +146,7 @@ var services = [
     name: 'invoicing'
     ingress: 'internal'
     database: 'invoicingdb'
+    subscriptions: [{ topic: 'orders', subscription: 'invoicing' }]
     messaging: true
     blobs: true
     dependsOn: []
@@ -144,6 +155,7 @@ var services = [
     name: 'notifications'
     ingress: 'none'
     database: 'notificationsdb'
+    subscriptions: [{ topic: 'orders', subscription: 'notifications' }, { topic: 'invoices', subscription: 'notifications' }]
     messaging: true
     blobs: false
     dependsOn: []
@@ -156,7 +168,7 @@ var jobs = [
   {
     name: 'traffic'
     resourceName: 'caj-zrnko-traffic-${environmentName}'
-    cron: '*/5 * * * *'
+    cron: trafficCron
     args: ['traffic', '--Traffic:Duration', '00:01:00']
     replicaTimeout: 300
   }
@@ -338,6 +350,8 @@ module apps 'modules/containerApp.bicep' = [
       traffic: multipleRevisions ? (existingApps[?svc.name].?traffic ?? []) : []
       minReplicas: minReplicas[svc.name]
       maxReplicas: svc.ingress == 'none' ? 1 : maxReplicas
+      serviceBusSubscriptions: svc.subscriptions
+      serviceBusNamespace: names.serviceBus
       env: concat(
         commonEnv,
         [{ name: 'OTEL_SERVICE_NAME', value: svc.name }],
