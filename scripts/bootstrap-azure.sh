@@ -113,14 +113,19 @@ assign_role() {
   az role assignment create "${args[@]}"
 }
 
+# Začiatok OIDC subjectu, ktorý GitHub posiela. Nové repozitáre majú nemenný tvar
+# s ID vlastníka a repa (repo:owner@123/name@456), staršie repo:owner/name.
+SUB_PREFIX="$(gh api "repos/$REPO/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' 2>/dev/null || true)"
+SUB_PREFIX="${SUB_PREFIX:-repo:$REPO}"
+
 # federated_subjects <env> → OIDC subjects, ktoré smú získať token za danú identitu.
 federated_subjects() {
   local env="$1"
-  echo "repo:$REPO:environment:$(gh_env "$env")"
+  echo "$SUB_PREFIX:environment:$(gh_env "$env")"
   # Joby bez GitHub environment (build image, prepare) bežia na main → test identita.
-  [[ "$env" == "test" ]] && echo "repo:$REPO:ref:refs/heads/main"
+  [[ "$env" == "test" ]] && echo "$SUB_PREFIX:ref:refs/heads/main"
   # Workflow teardown.yml maže obe RG, každú vlastnou identitou (bez schvaľovania produkcie).
-  [[ -n "$EXPIRES_ON" ]] && echo "repo:$REPO:environment:teardown"
+  [[ -n "$EXPIRES_ON" ]] && echo "$SUB_PREFIX:environment:teardown"
   return 0
 }
 
@@ -174,8 +179,14 @@ for env in "${ENVIRONMENTS[@]}"; do
       i=$((i + 1))
       cred="github-$(gh_env "$env")-$i"
       [[ "$subject" == *":environment:teardown" ]] && cred="github-teardown"
-      if az identity federated-credential show -n "$cred" --identity-name "$name" -g "$rg" >/dev/null 2>&1; then
+      current="$(az identity federated-credential show -n "$cred" --identity-name "$name" -g "$rg" --query subject -o tsv 2>/dev/null || true)"
+      if [[ "$current" == "$subject" ]]; then
         ok "federated credential $cred už existuje"
+      elif [[ -n "$current" ]]; then
+        az identity federated-credential update -n "$cred" --identity-name "$name" -g "$rg" \
+          --issuer "https://token.actions.githubusercontent.com" \
+          --subject "$subject" --audiences "api://AzureADTokenExchange" -o none
+        ok "federated credential $cred opravená → $subject"
       else
         az identity federated-credential create -n "$cred" --identity-name "$name" -g "$rg" \
           --issuer "https://token.actions.githubusercontent.com" \
@@ -200,12 +211,16 @@ for env in "${ENVIRONMENTS[@]}"; do
     while IFS= read -r subject; do
       i=$((i + 1))
       cred="github-$(gh_env "$env")-$i"
-      if az ad app federated-credential show --id "$app_id" --federated-credential-id "$cred" >/dev/null 2>&1; then
+      params="$(jq -cn --arg name "$cred" --arg subject "$subject" \
+        '{name: $name, issuer: "https://token.actions.githubusercontent.com", subject: $subject, audiences: ["api://AzureADTokenExchange"]}')"
+      current="$(az ad app federated-credential show --id "$app_id" --federated-credential-id "$cred" --query subject -o tsv 2>/dev/null || true)"
+      if [[ "$current" == "$subject" ]]; then
         ok "federated credential $cred už existuje"
+      elif [[ -n "$current" ]]; then
+        az ad app federated-credential update --id "$app_id" --federated-credential-id "$cred" --parameters "$params" -o none
+        ok "federated credential $cred opravená → $subject"
       else
-        az ad app federated-credential create --id "$app_id" --parameters "$(jq -cn \
-          --arg name "$cred" --arg subject "$subject" \
-          '{name: $name, issuer: "https://token.actions.githubusercontent.com", subject: $subject, audiences: ["api://AzureADTokenExchange"]}')" -o none
+        az ad app federated-credential create --id "$app_id" --parameters "$params" -o none
         ok "federated credential $cred → $subject"
       fi
     done < <(federated_subjects "$env")
