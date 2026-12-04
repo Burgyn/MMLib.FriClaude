@@ -148,7 +148,7 @@ jobs:
             -p:EnableSdkContainerSupport=true \
             -p:ContainerRegistry="$REGISTRY" \
             -p:ContainerRepository="$IMAGE" \
-            -p:ContainerImageTag="$TAG"
+            -p:ContainerImageTags="$TAG"
           echo "✅ \`$REGISTRY/$IMAGE:${TAG:0:7}…\`" >> "$GITHUB_STEP_SUMMARY"
 
   storefront:
