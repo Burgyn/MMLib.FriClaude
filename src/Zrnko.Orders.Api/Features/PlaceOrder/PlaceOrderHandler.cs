@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Zrnko.Contracts;
 using Zrnko.Orders.Api.Clients;
 using Zrnko.Orders.Api.Data;
@@ -63,6 +64,7 @@ public sealed partial class PlaceOrderHandler(
         await PublishAsync(order, cancellationToken);
 
         OrdersTelemetry.OrdersPlaced.Add(1);
+        Activity.Current?.SetTag(OrdersTelemetry.CustomerTag, OrdersTelemetry.PseudonymizeCustomer(order.CustomerEmail));
         OrdersTelemetry.OrderValue.Record((double)order.Total);
         LogOrderPlaced(order.OrderNumber, order.Total);
 

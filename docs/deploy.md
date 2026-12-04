@@ -67,6 +67,7 @@ Jedno prostredie = jedna resource group (`rg-zrnko-test`, `rg-zrnko-prod`), jedn
 | Service Bus | `sbns-zrnko-<env>-<suffix>` | Standard (Basic nemá topics). Topics `orders`, `invoices` + subscriptions. SAS vypnuté. |
 | Storage | `stzrnko<env><suffix>` | Kontajnery `products` (verejné čítanie fotiek), `invoices`, `reports`. Shared key vypnutý, TLS 1.2. |
 | Azure Managed Redis | `redis-zrnko-<env>-<suffix>` | `Balanced_B0` bez HA, len Entra ID. Zatiaľ ho žiadna služba nepoužíva - viď nižšie. |
+| Dashboard | `dash-zrnko-<env>` | Prevádzkový dashboard tímu v portáli (KQL nad Application Insights) - viď nižšie. |
 | Container Apps env | `cae-zrnko-<env>` | Workload profiles, len Consumption profil — platí sa za reálne využitie. |
 | Container Apps | `ca-zrnko-<služba>-<env>` | gateway (external), 5× internal API, notifications bez ingressu. **Škálujú na nulu**: HTTP služby prebudí request, loyalty/invoicing/notifications správa v ich Service Bus subscription (KEDA, prihlásenie managed identity). Health probes `/alive` a `/health`. |
 | Container Apps Jobs | `caj-zrnko-traffic-<env>`, `caj-zrnko-daily-report-<env>` | `traffic` sa spúšťa len ručne (parameter `trafficCron`, prázdny = ručne), aby neprebúdzal appky a databázy; `daily-report` cron `0 5 * * *`. |
@@ -120,6 +121,19 @@ Free tier má limit **10 databáz na subscription** (Zrnko potrebuje 2 × 6) a d
 (`sqlUseFreeLimit = true` v `main.test.bicepparam`), ktorý sa naživo neukazuje. Prod ostáva na Basic.
 Free tier sa dá zapnúť len pri vytvorení databázy - existujúcu Basic databázu neprevedie.
 Elastic pool sa nevyplatí: najmenší Basic pool (50 eDTU) ≈ 75 USD/mesiac a free databázy v ňom byť nemôžu.
+
+### Dashboard
+
+`infra/modules/dashboard.bicep` vytvorí v každom prostredí zdieľaný dashboard **Zrnko · <env>**
+(portál → Dashboard → Browse all dashboards, alebo zdroj `dash-zrnko-<env>` v RG). Dlaždice:
+
+- **Biznis:** objednávky, tržby (EUR), unikátni zákazníci s objednávkou, odmietnuté objednávky podľa dôvodu.
+- **Zdravie:** requesty, latencia p95 a chybovosť po službách.
+- **Detail:** súhrn služieb (p50, p95, chyby), závislosti (SQL, HTTP, Service Bus, Blob), top výnimky.
+
+Zákazníka identifikuje span atribút `zrnko.customer` na `POST /api/orders` - skrátený SHA-256
+normalizovaného e-mailu, nikdy e-mail. Dashboard sa mení len cez Bicep: úpravy v portáli prepíše
+ďalší infra deploy.
 
 ### Redis
 
