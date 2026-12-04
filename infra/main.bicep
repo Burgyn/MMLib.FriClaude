@@ -20,6 +20,9 @@ param location string = resourceGroup().location
 @description('Región pre Static Web App (podporované: westeurope, centralus, eastus2, westus2, eastasia).')
 param staticWebAppLocation string = 'westeurope'
 
+@description('Región pre Azure SQL. West Europe niekedy neprijíma nové SQL servery (RegionDoesNotAllowProvisioning).')
+param sqlLocation string = location
+
 @allowed(['Free', 'Standard'])
 param staticWebAppSku string = 'Free'
 
@@ -221,7 +224,7 @@ module registry 'modules/registry.bicep' = {
 module sql 'modules/sql.bicep' = {
   name: 'sql'
   params: {
-    location: location
+    location: sqlLocation
     tags: tags
     serverName: names.sqlServer
     adminIdentityName: identity.outputs.name
