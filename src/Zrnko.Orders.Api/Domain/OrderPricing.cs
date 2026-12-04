@@ -9,9 +9,15 @@ public static class OrderPricing
 
     public static OrderTotals Calculate(IEnumerable<OrderItem> items)
     {
-        var subtotal = items.Sum(item => item.LineTotal);
-        var shipping = subtotal >= FreeShippingThreshold ? 0m : ShippingFee;
+        var subtotal = Subtotal(items);
+        var shipping = ShippingFor(subtotal);
 
         return new OrderTotals(subtotal, shipping, subtotal + shipping);
     }
+
+    private static decimal Subtotal(IEnumerable<OrderItem> items) =>
+        items.Sum(item => item.UnitPrice);
+
+    private static decimal ShippingFor(decimal subtotal) =>
+        subtotal >= FreeShippingThreshold ? 0m : ShippingFee;
 }
