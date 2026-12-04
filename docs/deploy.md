@@ -66,6 +66,7 @@ Jedno prostredie = jedna resource group (`rg-zrnko-test`, `rg-zrnko-prod`), jedn
 | Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. Beží v regióne podľa `sqlLocation` (France Central): subscription nedovolí vytvoriť SQL server vo West ani North Europe (`RegionDoesNotAllowProvisioning`). Región servera sa po vytvorení nedá zmeniť: zmena `sqlLocation` vytvorí nový, prázdny server (suffix názvu závisí aj od regiónu). |
 | Service Bus | `sbns-zrnko-<env>-<suffix>` | Standard (Basic nemá topics). Topics `orders`, `invoices` + subscriptions. SAS vypnuté. |
 | Storage | `stzrnko<env><suffix>` | Kontajnery `products` (verejné čítanie fotiek), `invoices`, `reports`. Shared key vypnutý, TLS 1.2. |
+| Azure Managed Redis | `redis-zrnko-<env>-<suffix>` | `Balanced_B0` bez HA, len Entra ID. Zatiaľ ho žiadna služba nepoužíva - viď nižšie. |
 | Container Apps env | `cae-zrnko-<env>` | Workload profiles, len Consumption profil — platí sa za reálne využitie. |
 | Container Apps | `ca-zrnko-<služba>-<env>` | gateway (external), 5× internal API, notifications bez ingressu. **Škálujú na nulu**: HTTP služby prebudí request, loyalty/invoicing/notifications správa v ich Service Bus subscription (KEDA, prihlásenie managed identity). Health probes `/alive` a `/health`. |
 | Container Apps Jobs | `caj-zrnko-traffic-<env>`, `caj-zrnko-daily-report-<env>` | `traffic` sa spúšťa len ručne (parameter `trafficCron`, prázdny = ručne), aby neprebúdzal appky a databázy; `daily-report` cron `0 5 * * *`. |
@@ -126,8 +127,10 @@ Redis je **Azure Managed Redis** (`infra/modules/redis.bicep`), nie Azure Cache 
 na dôchodku a novým zákazníkom už nové cache nevytvorí. Najmenší SKU `Balanced_B0` (0,5 GB) bez
 vysokej dostupnosti, prístupové kľúče vypnuté (len Entra ID). Žiadna služba ho zatiaľ nepoužíva,
 preto nemá connection string v appkách ani rolu pre managed identity. Hostname je vo výstupe
-`redisHostName`. Pred prvým nasadením musí byť v subscription zaregistrovaný provider
-`Microsoft.Cache` (robí to `scripts/bootstrap-azure.sh`).
+`redisHostName`. V subscription musí byť zaregistrovaný provider `Microsoft.Cache`: nové
+subscription to dostanú cez `scripts/bootstrap-azure.sh`, už nastavené treba zaregistrovať ručne
+(`az provider register -n Microsoft.Cache --wait`) pred nasadením infra - GitHub identita má
+Contributor len na RG a provider zaregistrovať nevie (`MissingSubscriptionRegistration`).
 
 ## Jednorazové nastavenie
 
