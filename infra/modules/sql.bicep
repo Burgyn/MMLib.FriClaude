@@ -23,7 +23,7 @@ param databaseSku object = {
   capacity: 5
 }
 
-@description('Max veľkosť databázy v bajtoch (Basic max 2 GB).')
+@description('Max veľkosť databázy v bajtoch (Basic max 2 GB). Pri free tier sa nepoužije.')
 param maxSizeBytes int = 2147483648
 
 @description('''Free tier (General Purpose serverless, 100 000 vCore-s mesačne na databázu, max 10 na
@@ -84,11 +84,11 @@ resource databases 'Microsoft.Sql/servers/databases@2023-08-01' = [
     properties: union(
       {
         collation: 'SQL_Latin1_General_CP1_CI_AS'
-        maxSizeBytes: maxSizeBytes
         requestedBackupStorageRedundancy: 'Local'
         zoneRedundant: false
       },
-      useFreeLimit ? freeProperties : {}
+      // Free databáza povolí len predvolenú max veľkosť (32 GB), vlastnú hodnotu odmietne.
+      useFreeLimit ? freeProperties : { maxSizeBytes: maxSizeBytes }
     )
   }
 ]
