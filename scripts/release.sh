@@ -31,10 +31,11 @@ revision_fqdn() { # <rg> <app> <revision>
 }
 
 wait_for_revision() { # <rg> <app> <revision>
-  local rg="$1" app="$2" rev="$3" waited=0 state health
+  local rg="$1" app="$2" rev="$3" waited=0 state health provisioning replicas
   while true; do
-    read -r state health < <(az containerapp revision show -g "$rg" -n "$app" --revision "$rev" \
-      --query "[properties.runningState, properties.healthState]" -o tsv | tr '\n' ' ')
+    read -r state health provisioning replicas < <(az containerapp revision show -g "$rg" -n "$app" --revision "$rev" \
+      --query "[properties.runningState, properties.healthState, properties.provisioningState, properties.replicas]" \
+      -o tsv | tr '\n' ' ')
     case "$health" in
       Healthy)
         ok "$rev je zdravá ($state)"
@@ -44,6 +45,12 @@ wait_for_revision() { # <rg> <app> <revision>
         [[ "$state" == "Failed" ]] && fail "$rev zlyhala (runningState=$state)"
         ;;
     esac
+    # Pri minReplicas 0 revízia bez requestu (alebo správy v Service Bus) nemá repliku,
+    # takže zdravá nikdy nebude. Nasadená je - prvý request ju naštartuje.
+    if [[ "$provisioning" == "Provisioned" && ("$state" == "ScaledToZero" || "${replicas:-0}" == "0") && "$state" != "Activating" ]]; then
+      ok "$rev je nasadená a škáluje na nulu ($state)"
+      return 0
+    fi
     if ((waited >= HEALTH_TIMEOUT_SECONDS)); then
       az containerapp logs show -g "$rg" -n "$app" --revision "$rev" --tail 50 --type console 2>/dev/null || true
       fail "$rev nie je zdravá ani po ${HEALTH_TIMEOUT_SECONDS}s (runningState=$state, healthState=$health)"

@@ -115,8 +115,16 @@ assign_role() {
 
 # Začiatok OIDC subjectu, ktorý GitHub posiela. Nové repozitáre majú nemenný tvar
 # s ID vlastníka a repa (repo:owner@123/name@456), staršie repo:owner/name.
-SUB_PREFIX="$(gh api "repos/$REPO/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' 2>/dev/null || true)"
+# Chybu gh api neprehĺtame - zlý prefix by pri opakovanom behu pokazil funkčné credentials.
+oidc_sub="$(gh api "repos/$REPO/actions/oidc/customization/sub")" \
+  || { echo "Nepodarilo sa načítať OIDC nastavenie repozitára $REPO (gh api)" >&2; exit 1; }
+if [[ "$(jq -r '.use_default' <<<"$oidc_sub")" != "true" ]]; then
+  echo "Repozitár $REPO má vlastný tvar OIDC subjectu (include_claim_keys) - skript ho nepodporuje" >&2
+  exit 1
+fi
+SUB_PREFIX="$(jq -r '.sub_claim_prefix // empty' <<<"$oidc_sub")"
 SUB_PREFIX="${SUB_PREFIX:-repo:$REPO}"
+info "OIDC subject: $SUB_PREFIX:…"
 
 # federated_subjects <env> → OIDC subjects, ktoré smú získať token za danú identitu.
 federated_subjects() {

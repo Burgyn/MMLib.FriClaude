@@ -103,6 +103,10 @@ Hrubý odhad pre West Europe, pay-as-you-go ceny, USD, bez reálnych dát z Cost
 | Storage, Static Web App (Free) | <1 | <1 | |
 | **Spolu** | **~50** | **~55** | **~3,5 USD/deň za obe prostredia** |
 
+Škálovanie na nulu platí pre revízie vytvorené z aktuálneho Bicepu. Staršie revízie v prod
+(`production`, `previous`) si nechávajú pôvodné minimum replík, kým ich release nenahradí
+a `scripts/release.sh cleanup` nedeaktivuje.
+
 Kedy sa platí viac: počas simulácie nákupov a pri ručne zapnutých replikách (0,25 vCPU / 0,5 GiB
 replika ≈ 0,5 USD/deň). Studený štart: prvý request po nečinnosti trvá niekoľko sekúnd, pred
 ukážkou appku otvor (alebo spusti krátku simuláciu na `/ops/traffic`).

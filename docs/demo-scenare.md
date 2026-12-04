@@ -50,7 +50,8 @@ Appky škálujú na nulu a job `traffic` sa spúšťa len ručne. Pred ukážkou
 `/ops/traffic` (alebo `az containerapp job start -n caj-zrnko-traffic-prod -g rg-zrnko-prod`), aby
 Application Insights mal dáta a appky boli zahriate.
 
-Chaos (spomalenie a chyby skladu), pár hodín pred nahrávaním screenshotov:
+Chaos (spomalenie a chyby skladu) zapni počas bežiacej simulácie. Nastavenie je len v pamäti
+repliky warehouse: keď sa sklad po ~5 minútach nečinnosti uspí, chaos sa vypne.
 
 ```bash
 GW=https://<gateway-fqdn>
