@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Zrnko.Contracts;
+using Zrnko.Orders.Api;
 using Zrnko.Orders.Api.Clients;
 using Zrnko.Orders.Api.Data;
 using Zrnko.Orders.Api.Features.PlaceOrder;
@@ -38,6 +40,41 @@ public sealed class PlaceOrderHandlerTests
         Assert.Equal(order.Total, placed.Total);
         Assert.Equal(2, placed.Lines.Count);
         Assert.Equal(1, await _db.Orders.CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Placed_order_tags_request_with_pseudonymous_customer()
+    {
+        var handler = CreateHandler(new FakeCatalog(TestOrders.Brazil), new FakeWarehouse());
+        using var activity = new Activity("POST /api/orders").Start();
+
+        await handler.HandleAsync(TestOrders.ValidRequest(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            OrdersTelemetry.PseudonymizeCustomer("jana.novakova@example.com"),
+            activity.GetTagItem(OrdersTelemetry.CustomerTag));
+    }
+
+    [Fact]
+    public async Task Rejected_order_does_not_tag_customer()
+    {
+        var handler = CreateHandler(new FakeCatalog(TestOrders.Brazil), new FakeWarehouse(ReservationOutcome.OutOfStock));
+        using var activity = new Activity("POST /api/orders").Start();
+
+        await handler.HandleAsync(TestOrders.ValidRequest(), TestContext.Current.CancellationToken);
+
+        Assert.Null(activity.GetTagItem(OrdersTelemetry.CustomerTag));
+    }
+
+    [Fact]
+    public async Task Order_with_unavailable_catalog_does_not_tag_customer()
+    {
+        var handler = CreateHandler(new FakeCatalog { IsDown = true }, new FakeWarehouse());
+        using var activity = new Activity("POST /api/orders").Start();
+
+        await handler.HandleAsync(TestOrders.ValidRequest(), TestContext.Current.CancellationToken);
+
+        Assert.Null(activity.GetTagItem(OrdersTelemetry.CustomerTag));
     }
 
     [Fact]

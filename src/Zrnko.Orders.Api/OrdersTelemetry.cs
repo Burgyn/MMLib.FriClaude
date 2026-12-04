@@ -1,4 +1,6 @@
 using System.Diagnostics.Metrics;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Zrnko.Orders.Api;
 
@@ -14,4 +16,11 @@ public static class OrdersTelemetry
 
     public static readonly Histogram<double> OrderValue =
         Meter.CreateHistogram<double>("zrnko.orders.value", unit: "EUR", description: "Total value of placed orders");
+
+    /// <summary>Span attribute with a pseudonymous customer ID, so dashboards can count unique customers.</summary>
+    public const string CustomerTag = "zrnko.customer";
+
+    /// <summary>Stable pseudonym of a customer: a truncated SHA-256 of the normalized e-mail, never the e-mail itself.</summary>
+    public static string PseudonymizeCustomer(string email) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant())))[..16];
 }

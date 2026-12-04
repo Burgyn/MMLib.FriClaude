@@ -98,6 +98,7 @@ var names = {
   serviceBus: 'sbns-zrnko-${environmentName}-${suffix}'
   storage: 'stzrnko${environmentName}${suffix}'
   redis: 'redis-zrnko-${environmentName}-${suffix}'
+  dashboard: 'dash-zrnko-${environmentName}'
   containerAppsEnvironment: 'cae-zrnko-${environmentName}'
   staticWebApp: 'stapp-zrnko-${environmentName}'
 }
@@ -289,6 +290,17 @@ module staticWebApp 'modules/staticWebApp.bicep' = {
   }
 }
 
+module dashboard 'modules/dashboard.bicep' = {
+  name: 'dashboard'
+  params: {
+    location: location
+    tags: tags
+    name: names.dashboard
+    environmentName: environmentName
+    appInsightsId: monitoring.outputs.appInsightsId
+  }
+}
+
 resource appInsights 'Microsoft.Insights/components@2020-02-02' existing = {
   name: names.appInsights
   dependsOn: [
@@ -451,6 +463,7 @@ output containerAppsEnvironmentName string = containerAppsEnvironment.outputs.na
 output containerAppsDefaultDomain string = defaultDomain
 output managedIdentityClientId string = identity.outputs.clientId
 output redisHostName string = redis.outputs.hostName
+output dashboardId string = dashboard.outputs.id
 output sqlServerFqdn string = sql.outputs.fullyQualifiedDomainName
 output serviceBusNamespace string = serviceBus.outputs.fullyQualifiedNamespace
 output blobEndpoint string = storage.outputs.blobEndpoint
