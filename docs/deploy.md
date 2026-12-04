@@ -130,8 +130,12 @@ Administrator) do subscription.
      --subscription <SUBSCRIPTION_ID> \
      --repo <owner>/<repo> \
      --location westeurope \
-     --approver-self          # voliteľné: ty budeš schvaľovať nasadenia do production
+     --approver-self \
+     --expires-on 2026-12-11
    ```
+
+   Voliteľné: `--approver-self` - nasadenia do production schvaľuješ ty; `--expires-on` - v ten
+   deň o 20:00 workflow Teardown obe prostredia zmaže (pozri [Zrušenie prostredí](#zrušenie-prostredí)).
 
    Skript vytvorí:
    - resource groups `rg-zrnko-test` a `rg-zrnko-prod`,
@@ -191,6 +195,7 @@ Administrator) do subscription.
 | **Infra** (`infra.yml`) | push do `infra/**`, ručne | Validate → test (what-if + deploy) → production (schválenie, what-if + deploy). |
 | **Deploy** (`deploy.yml`) | po úspešnom CI na `main`, ručne | Build image raz → test → smoke → production: staging → smoke → swap. |
 | **Rollback** (`rollback.yml`) | ručne | Prepne prod traffic späť na predchádzajúcu revíziu. |
+| **Teardown** (`teardown.yml`) | denne 20:00 SEČ, ručne | Zmaže `rg-zrnko-test` a `rg-zrnko-prod`, keď nastane dátum v ich tagu `expiresOn`. Potom sa sám vypne. |
 
 Infra deploy si pred nasadením načíta aktuálne image a rozdelenie trafficu Container Apps
 (`scripts/get-app-state.sh`) a pošle ich do Bicep — infra zmena tak **neprepíše** verziu nasadenú
@@ -254,6 +259,21 @@ Lokálne (s `az login`) to isté: `scripts/release.sh rollback prod [suffix]`.
 
 ## Zrušenie prostredí
 
+### Automaticky (dátum spotreby)
+
+Bootstrap s `--expires-on YYYY-MM-DD` dá obom resource groups tag `expiresOn` a vytvorí GitHub
+environment `teardown` (len z `main`, bez schvaľovania). Workflow **Teardown** beží každý deň o 20:00
+SEČ a v deň `expiresOn` (alebo neskôr) zmaže obe resource groups, každú jej vlastnou identitou.
+
+Identity pre GitHub Actions sú v tých istých resource groups a majú práva len na ne, nie na celú
+subscription. Po zmazaní teda pipeline nemá ako sa do Azure prihlásiť a nič nové nevytvorí,
+ani keby ju niekto spustil. Znova to otvorí len ďalší beh bootstrapu účtom s právami Owner.
+
+Ručne: Actions → Teardown → Run workflow, `dry_run` len vypíše, čo by sa stalo, `force` zmaže hneď.
+Dátum sa dá posunúť zmenou tagu `expiresOn` na resource groups.
+
+### Ručne
+
 ```bash
 az group delete -n rg-zrnko-test --yes --no-wait
 az group delete -n rg-zrnko-prod --yes --no-wait
@@ -276,6 +296,7 @@ infra/
   static-web-app/             staticwebapp.config.json (SPA fallback, hlavičky)
 scripts/
   bootstrap-azure.sh          jednorazové prepojenie Azure ↔ GitHub (OIDC)
+  teardown-rg.sh              zmaže resource group po dátume v tagu expiresOn (volá teardown.yml)
   deploy-infra.sh             what-if / deploy Bicep (volá infra.yml)
   get-app-state.sh            aktuálne image + traffic pre Bicep
   release.sh                  deploy / stage / swap / cleanup / rollback revízií

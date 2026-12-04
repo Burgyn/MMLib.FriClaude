@@ -1,0 +1,92 @@
+name: Teardown
+
+# Zmaže rg-zrnko-test a rg-zrnko-prod, keď nastane dátum v ich tagu expiresOn
+# (nastavuje ho scripts/bootstrap-azure.sh --expires-on). Identity pre GitHub Actions
+# sú v tých istých resource groups, takže zmiznú tiež a pipeline sa potom do Azure
+# už neprihlási. Keď sú obe preč, workflow sa sám vypne.
+on:
+  schedule:
+    - cron: "0 19 * * *" # každý deň 20:00 SEČ, maže sa až v deň expiresOn
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Zmazať hneď, bez ohľadu na expiresOn"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Len vypísať, čo by sa zmazalo"
+        type: boolean
+        default: false
+
+concurrency:
+  group: azure-teardown
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # OIDC → Azure
+  actions: write # gh workflow disable po zmazaní
+
+env:
+  AZURE_CORE_OUTPUT: none
+
+jobs:
+  teardown:
+    name: "Teardown · resource groups"
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: teardown
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Každá RG sa maže vlastnou identitou (deployer má Contributor len na svojej RG).
+      # Ak identita už neexistuje (RG je preč), prihlásenie zlyhá a krok sa preskočí.
+      - name: Azure login (test)
+        id: login_test
+        continue-on-error: true
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID_TEST }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: rg-zrnko-test
+        id: test
+        if: ${{ steps.login_test.outcome == 'success' }}
+        env:
+          FORCE: ${{ inputs.force }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: scripts/teardown-rg.sh rg-zrnko-test
+
+      - name: Azure login (prod)
+        id: login_prod
+        continue-on-error: true
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID_PROD }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: rg-zrnko-prod
+        id: prod
+        if: ${{ steps.login_prod.outcome == 'success' }}
+        env:
+          FORCE: ${{ inputs.force }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: scripts/teardown-rg.sh rg-zrnko-prod
+
+      - name: Disable this workflow
+        if: ${{ steps.test.outputs.gone == 'true' && steps.prod.outputs.gone == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow disable teardown.yml --repo "$GITHUB_REPOSITORY"
+          echo "🔒 Obe resource groups sú preč, teardown je vypnutý." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if nothing could log in
+        if: ${{ steps.login_test.outcome != 'success' && steps.login_prod.outcome != 'success' }}
+        run: |
+          echo "::error::Ani jedna identita sa neprihlásila. Ak sú RG už zmazané, vypni workflow: gh workflow disable teardown.yml"
+          exit 1

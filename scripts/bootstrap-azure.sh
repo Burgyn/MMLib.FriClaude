@@ -12,11 +12,14 @@
 #                                  (fallback; vyžaduje právo vytvárať app registrations),
 #   4. priradí role na resource groups (Contributor + obmedzený RBAC Administrator,
 #      lebo Bicep priraďuje roly managed identite aplikácií),
-#   5. vytvorí GitHub environments `test` a `production` a nastaví secrets cez `gh`.
+#   5. vytvorí GitHub environments `test` a `production` a nastaví secrets cez `gh`,
+#   6. s --expires-on dá resource groups tag expiresOn a pripraví environment `teardown`
+#      pre workflow teardown.yml, ktorý ich v ten deň zmaže (aj s identitami pre Actions).
 #
 # Použitie:
 #   scripts/bootstrap-azure.sh --subscription <id> --repo <owner/repo> \
-#       [--location westeurope] [--mode identity|app] [--approver-self]
+#       [--location westeurope] [--mode identity|app] [--approver-self] \
+#       [--expires-on YYYY-MM-DD]
 #
 # Predpoklady: az (prihlásený: `az login`), gh (prihlásený: `gh auth login`), jq.
 # Potrebné práva: Owner (alebo Contributor + User Access Administrator) na subscription,
@@ -31,6 +34,7 @@ LOCATION="westeurope"
 MODE="identity"
 APPROVER_SELF=false
 ENVIRONMENTS=(test prod)
+EXPIRES_ON=""
 
 usage() {
   sed -n '2,26p' "$0"
@@ -44,6 +48,7 @@ while [[ $# -gt 0 ]]; do
     --location) LOCATION="$2"; shift 2 ;;
     --mode) MODE="$2"; shift 2 ;;
     --approver-self) APPROVER_SELF=true; shift ;;
+    --expires-on) EXPIRES_ON="$2"; shift 2 ;;
     -h | --help) usage 0 ;;
     *) echo "Neznámy parameter: $1" >&2; usage 1 ;;
   esac
@@ -52,6 +57,7 @@ done
 [[ -n "$SUBSCRIPTION_ID" && -n "$REPO" ]] || usage 1
 [[ "$MODE" == "identity" || "$MODE" == "app" ]] || { echo "--mode musí byť identity alebo app" >&2; exit 1; }
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "--repo musí byť v tvare owner/repo" >&2; exit 1; }
+[[ -z "$EXPIRES_ON" || "$EXPIRES_ON" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "--expires-on musí byť v tvare YYYY-MM-DD" >&2; exit 1; }
 
 step() { printf '\n\033[1;36m━━ %s\033[0m\n' "$*"; }
 ok() { printf '  \033[32m✔\033[0m %s\n' "$*"; }
@@ -107,6 +113,8 @@ federated_subjects() {
   echo "repo:$REPO:environment:$(gh_env "$env")"
   # Joby bez GitHub environment (build image, prepare) bežia na main → test identita.
   [[ "$env" == "test" ]] && echo "repo:$REPO:ref:refs/heads/main"
+  # Workflow teardown.yml maže obe RG, každú vlastnou identitou (bez schvaľovania produkcie).
+  [[ -n "$EXPIRES_ON" ]] && echo "repo:$REPO:environment:teardown"
   return 0
 }
 
@@ -129,10 +137,11 @@ for ns in Microsoft.App Microsoft.ContainerRegistry Microsoft.OperationalInsight
 done
 
 step "Resource groups"
+rg_tags=(application=zrnko managed-by=bicep purpose=fri-uniza-demo)
+[[ -n "$EXPIRES_ON" ]] && rg_tags+=(expiresOn="$EXPIRES_ON")
 for env in "${ENVIRONMENTS[@]}"; do
-  az group create -n "rg-zrnko-$env" -l "$LOCATION" \
-    --tags application=zrnko environment="$env" managed-by=bicep purpose=fri-uniza-demo -o none
-  ok "rg-zrnko-$env ($LOCATION)"
+  az group create -n "rg-zrnko-$env" -l "$LOCATION" --tags "${rg_tags[@]}" environment="$env" -o none
+  ok "rg-zrnko-$env ($LOCATION${EXPIRES_ON:+, zmaže sa $EXPIRES_ON})"
 done
 
 # Bez asociatívnych polí — skript má bežať aj v bash 3.2 (predvolený na macOS).
@@ -242,6 +251,18 @@ set_secrets "$(get_id CLIENT_ID test)" --repo "$REPO" --env test
 ok "environment test secrets"
 set_secrets "$(get_id CLIENT_ID prod)" --repo "$REPO" --env production
 ok "environment production secrets"
+
+if [[ -n "$EXPIRES_ON" ]]; then
+  jq -cn --argjson p "$main_only_policy" '{deployment_branch_policy: $p}' \
+    | gh api -X PUT "repos/$REPO/environments/teardown" --input - --silent
+  allow_main_only teardown
+  gh secret set AZURE_CLIENT_ID_TEST --body "$(get_id CLIENT_ID test)" --repo "$REPO" --env teardown
+  gh secret set AZURE_CLIENT_ID_PROD --body "$(get_id CLIENT_ID prod)" --repo "$REPO" --env teardown
+  gh secret set AZURE_TENANT_ID --body "$TENANT_ID" --repo "$REPO" --env teardown
+  gh secret set AZURE_SUBSCRIPTION_ID --body "$SUBSCRIPTION_ID" --repo "$REPO" --env teardown
+  gh workflow enable teardown.yml --repo "$REPO" >/dev/null 2>&1 || true
+  ok "environment teardown (len z main) - teardown.yml zmaže RG $EXPIRES_ON večer"
+fi
 
 # ---------------------------------------------------------------------------
 cat <<EOF
