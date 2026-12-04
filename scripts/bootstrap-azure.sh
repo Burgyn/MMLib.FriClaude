@@ -160,7 +160,7 @@ for env in "${ENVIRONMENTS[@]}"; do
   rg_tags=(application=zrnko managed-by=bicep purpose=fri-uniza-demo environment="$env")
   # `group create` prepíše všetky tagy - bez --expires-on zachováme existujúci dátum.
   expires="$EXPIRES_ON"
-  if [[ -z "$expires" && "$(az group exists -n "rg-zrnko-$env")" == "true" ]]; then
+  if [[ -z "$expires" && "$(az group exists -n "rg-zrnko-$env" -o tsv)" == "true" ]]; then
     expires="$(az group show -n "rg-zrnko-$env" --query "tags.expiresOn" -o tsv)"
   fi
   [[ -n "$expires" ]] && rg_tags+=(expiresOn="$expires")
