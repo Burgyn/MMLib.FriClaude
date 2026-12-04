@@ -145,7 +145,7 @@ ok "$(az account show --query name -o tsv) ($SUBSCRIPTION_ID), tenant $TENANT_ID
 
 step "Resource providers"
 for ns in Microsoft.App Microsoft.ContainerRegistry Microsoft.OperationalInsights Microsoft.Insights \
-  Microsoft.ManagedIdentity Microsoft.Sql Microsoft.ServiceBus Microsoft.Storage Microsoft.Web; do
+  Microsoft.ManagedIdentity Microsoft.Sql Microsoft.ServiceBus Microsoft.Storage Microsoft.Web Microsoft.Cache; do
   state="$(az provider show -n "$ns" --query registrationState -o tsv 2>/dev/null || echo NotRegistered)"
   if [[ "$state" != "Registered" ]]; then
     az provider register -n "$ns" -o none

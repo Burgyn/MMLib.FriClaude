@@ -61,6 +61,7 @@ case "$ACTION" in
       "| Container Registry | \`$(out acrLoginServer)\` |" \
       "| SQL server | \`$(out sqlServerFqdn)\` |" \
       "| Service Bus | \`$(out serviceBusNamespace)\` |" \
+      "| Redis | \`$(out redisHostName)\` |" \
       "| Application Insights | \`$(out appInsightsName)\` |" \
       "" "| Container App | FQDN |" "|---|---|"
     summary "$(jq -r '.containerApps.value[]

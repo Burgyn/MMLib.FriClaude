@@ -66,6 +66,7 @@ Jedno prostredie = jedna resource group (`rg-zrnko-test`, `rg-zrnko-prod`), jedn
 | Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. Beží v regióne podľa `sqlLocation` (France Central): subscription nedovolí vytvoriť SQL server vo West ani North Europe (`RegionDoesNotAllowProvisioning`). Región servera sa po vytvorení nedá zmeniť: zmena `sqlLocation` vytvorí nový, prázdny server (suffix názvu závisí aj od regiónu). |
 | Service Bus | `sbns-zrnko-<env>-<suffix>` | Standard (Basic nemá topics). Topics `orders`, `invoices` + subscriptions. SAS vypnuté. |
 | Storage | `stzrnko<env><suffix>` | Kontajnery `products` (verejné čítanie fotiek), `invoices`, `reports`. Shared key vypnutý, TLS 1.2. |
+| Azure Managed Redis | `redis-zrnko-<env>-<suffix>` | `Balanced_B0` bez HA, len Entra ID. Zatiaľ ho žiadna služba nepoužíva - viď nižšie. |
 | Container Apps env | `cae-zrnko-<env>` | Workload profiles, len Consumption profil — platí sa za reálne využitie. |
 | Container Apps | `ca-zrnko-<služba>-<env>` | gateway (external), 5× internal API, notifications bez ingressu. **Škálujú na nulu**: HTTP služby prebudí request, loyalty/invoicing/notifications správa v ich Service Bus subscription (KEDA, prihlásenie managed identity). Health probes `/alive` a `/health`. |
 | Container Apps Jobs | `caj-zrnko-traffic-<env>`, `caj-zrnko-daily-report-<env>` | `traffic` sa spúšťa len ručne (parameter `trafficCron`, prázdny = ručne), aby neprebúdzal appky a databázy; `daily-report` cron `0 5 * * *`. |
@@ -101,7 +102,8 @@ Hrubý odhad pre West Europe (SQL vo France Central, ceny porovnateľné), pay-a
 | Container Registry Basic | ~5 | ~5 | |
 | Log Analytics + App Insights | ~5 | ~5 | denný strop 1 / 2 GB |
 | Storage, Static Web App (Free) | <1 | <1 | |
-| **Spolu** | **~20** | **~55** | **~2,5 USD/deň za obe prostredia** |
+| Azure Managed Redis Balanced_B0 | ~14 | ~14 | bez HA, 0,019 USD/h, platí sa stále (neškáluje na nulu); appka ho zatiaľ nepoužíva |
+| **Spolu** | **~34** | **~69** | **~3,4 USD/deň za obe prostredia** |
 
 Škálovanie na nulu platí pre revízie vytvorené z aktuálneho Bicepu. Staršie revízie v prod
 (`production`, `previous`) si nechávajú pôvodné minimum replík, kým ich release nenahradí
@@ -118,6 +120,17 @@ Free tier má limit **10 databáz na subscription** (Zrnko potrebuje 2 × 6) a d
 (`sqlUseFreeLimit = true` v `main.test.bicepparam`), ktorý sa naživo neukazuje. Prod ostáva na Basic.
 Free tier sa dá zapnúť len pri vytvorení databázy - existujúcu Basic databázu neprevedie.
 Elastic pool sa nevyplatí: najmenší Basic pool (50 eDTU) ≈ 75 USD/mesiac a free databázy v ňom byť nemôžu.
+
+### Redis
+
+Redis je **Azure Managed Redis** (`infra/modules/redis.bicep`), nie Azure Cache for Redis - tá je
+na dôchodku a novým zákazníkom už nové cache nevytvorí. Najmenší SKU `Balanced_B0` (0,5 GB) bez
+vysokej dostupnosti, prístupové kľúče vypnuté (len Entra ID). Žiadna služba ho zatiaľ nepoužíva,
+preto nemá connection string v appkách ani rolu pre managed identity. Hostname je vo výstupe
+`redisHostName`. V subscription musí byť zaregistrovaný provider `Microsoft.Cache`: nové
+subscription to dostanú cez `scripts/bootstrap-azure.sh`, už nastavené treba zaregistrovať ručne
+(`az provider register -n Microsoft.Cache --wait`) pred nasadením infra - GitHub identita má
+Contributor len na RG a provider zaregistrovať nevie (`MissingSubscriptionRegistration`).
 
 ## Jednorazové nastavenie
 
