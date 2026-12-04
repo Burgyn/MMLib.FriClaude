@@ -12,18 +12,27 @@ public sealed partial class RestockService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // V Azure appka škáluje na nulu a replika často nežije ani jeden interval,
+        // preto sa sklad doplní hneď po štarte a potom pravidelne.
+        await RestockSafelyAsync(stoppingToken);
+
         using var timer = new PeriodicTimer(options.Value.Interval, time);
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try
-            {
-                await RestockAsync(stoppingToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                LogRestockFailed(exception);
-            }
+            await RestockSafelyAsync(stoppingToken);
+        }
+    }
+
+    private async Task RestockSafelyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await RestockAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogRestockFailed(exception);
         }
     }
 

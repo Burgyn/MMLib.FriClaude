@@ -6,13 +6,13 @@ using './main.bicep'
 param environmentName = 'prod'
 
 param minReplicas = {
-  gateway: 2
-  catalog: 2
-  orders: 2
-  warehouse: 1
-  loyalty: 1
-  invoicing: 1
-  notifications: 1
+  gateway: 0
+  catalog: 0
+  orders: 0
+  warehouse: 0
+  loyalty: 0
+  invoicing: 0
+  notifications: 0
 }
 
 param maxReplicas = 5

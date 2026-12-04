@@ -18,7 +18,7 @@ flowchart LR
         loyalty["loyalty"]
         invoicing["invoicing"]
         notifications["notifications<br/><i>bez ingressu</i>"]
-        jtraffic[["job: traffic<br/>*/5 * * * *"]]
+        jtraffic[["job: traffic<br/>ručne"]]
         jreport[["job: daily-report<br/>0 5 * * *"]]
     end
 
@@ -63,12 +63,12 @@ Jedno prostredie = jedna resource group (`rg-zrnko-test`, `rg-zrnko-prod`), jedn
 | Application Insights | `appi-zrnko-<env>` | Workspace-based; Application Map, distribuované trace cez všetky služby. |
 | Managed identity | `id-zrnko-<env>` | Jedna identita pre všetky appky: AcrPull, Service Bus Data Owner, Storage Blob Data Contributor, Entra admin SQL. |
 | Container Registry | `crzrnko<env><suffix>` | Basic, admin user vypnutý. Image sa buildí **raz** do test ACR a do prod sa kopíruje `az acr import` (rovnaký digest). |
-| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz × **Basic (5 DTU)** — viď nižšie. |
+| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. |
 | Service Bus | `sbns-zrnko-<env>-<suffix>` | Standard (Basic nemá topics). Topics `orders`, `invoices` + subscriptions. SAS vypnuté. |
 | Storage | `stzrnko<env><suffix>` | Kontajnery `products` (verejné čítanie fotiek), `invoices`, `reports`. Shared key vypnutý, TLS 1.2. |
 | Container Apps env | `cae-zrnko-<env>` | Workload profiles, len Consumption profil — platí sa za reálne využitie. |
-| Container Apps | `ca-zrnko-<služba>-<env>` | gateway (external), 5× internal API, notifications bez ingressu. HTTP autoscaling, health probes `/alive` a `/health`. |
-| Container Apps Jobs | `caj-zrnko-traffic-<env>`, `caj-zrnko-daily-report-<env>` | Cron `*/5 * * * *` (`traffic --Traffic:Duration 00:01:00`) a `0 5 * * *` (`daily-report`). |
+| Container Apps | `ca-zrnko-<služba>-<env>` | gateway (external), 5× internal API, notifications bez ingressu. **Škálujú na nulu**: HTTP služby prebudí request, loyalty/invoicing/notifications správa v ich Service Bus subscription (KEDA, prihlásenie managed identity). Health probes `/alive` a `/health`. |
+| Container Apps Jobs | `caj-zrnko-traffic-<env>`, `caj-zrnko-daily-report-<env>` | `traffic` sa spúšťa len ručne (parameter `trafficCron`, prázdny = ručne), aby neprebúdzal appky a databázy; `daily-report` cron `0 5 * * *`. |
 | Static Web App | `stapp-zrnko-<env>` | Free tier, globálne CDN, `config.json` s URL gateway sa generuje pri deployi. |
 
 Globálne unikátne názvy majú 5-znakový deterministický suffix (`uniqueString` zo subscription + RG),
@@ -79,37 +79,45 @@ takže opakované nasadenie nevytvorí nové zdroje.
 Zadanie znelo „General Purpose serverless s auto-pause alebo elastic pool, ak je lacnejší“. Ani jedno
 nie je pre toto demo najlacnejšie:
 
-- **Serverless auto-pause sa nikdy nespustí** — job `traffic` beží každých 5 minút a minimálne
-  auto-pause oneskorenie je 15 minút. Šesť databáz by bežalo nonstop na min. 0,5 vCore
-  ≈ 6 × ~190 USD/mesiac.
+- **Serverless** sa po 15+ minútach nečinnosti uspí a prvý request potom čaká na prebudenie.
+  Kým beží simulácia nákupov, databázy sú online nonstop na min. 0,5 vCore ≈ 6 × ~190 USD/mesiac.
 - **Elastic pool** Basic 50 eDTU ≈ 75 USD/mesiac.
 - **6 × Basic (5 DTU, 2 GB)** ≈ 6 × 5 USD = **~30 USD/mesiac** a pre demo záťaž výkon stačí.
-- Free offer (100 000 vCore-s/mesiac) je obmedzený na 10 databáz na subscription a tento limit by
-  traffic job aj tak vyčerpal.
+- Free offer (100 000 vCore-s/mesiac) je obmedzený na 10 databáz na subscription (viď nižšie).
 
 SKU je parameter `sqlDatabaseSku`, takže prechod na S0 alebo elastic pool je jednoriadková zmena.
 
-## Odhad mesačných nákladov
+## Odhad nákladov
 
-Hrubý odhad pre West Europe, pay-as-you-go ceny, USD. **Predpoklady:** 0,25 vCPU / 0,5 GiB na
-repliku, aplikácie väčšinu času „idle“ (traffic job generuje len ~1 minútu záťaže každých 5 minút),
-v prod je aktívna aj predchádzajúca revízia (kvôli okamžitému rollbacku), 10–15 GB telemetrie
-mesačne na prostredie, bez rezervácií a bez free grantov.
+Hrubý odhad pre West Europe, pay-as-you-go ceny, USD, bez reálnych dát z Cost Management.
+**Predpoklady:** všetky appky škálujú na nulu a väčšinu času nebežia (demo sa ukazuje pár hodín),
+`traffic` job beží len ručne, telemetria pár GB mesačne.
 
 | Položka | test | prod | Poznámka |
 |---|---:|---:|---|
-| Container Apps (repliky) | ~45 | ~140 | test 7 replík; prod 10 replík + ~9 replík predchádzajúcej revízie (idle) |
-| Container Apps Jobs | ~5 | ~5 | ~290 behov denne po ~60–90 s |
-| Azure SQL (6× Basic) | ~30 | ~30 | |
-| Service Bus Standard | ~10 | ~10 | základný poplatok, operácie v cene |
+| Container Apps + Jobs | ~0-5 | ~0-5 | bez replík sa neplatí; mesačný free grant pokryje krátke dema |
+| Azure SQL | 0 | ~30 | test free tier (po minutí limitu sa do konca mesiaca vypne), prod 6× Basic platí stále |
+| Service Bus Standard | ~10 | ~10 | základný poplatok |
 | Container Registry Basic | ~5 | ~5 | |
-| Log Analytics + App Insights | ~15–30 | ~20–40 | denný strop 1 / 2 GB |
+| Log Analytics + App Insights | ~5 | ~5 | denný strop 1 / 2 GB |
 | Storage, Static Web App (Free) | <1 | <1 | |
-| **Spolu** | **~110–125** | **~210–230** | **~320–360 USD/mesiac za obe prostredia** |
+| **Spolu** | **~20** | **~55** | **~2,5 USD/deň za obe prostredia** |
 
-Ako ušetriť: po prednáške prostredia zmazať (viď nižšie), v teste dať `minReplicas` 0
-(cold start pár sekúnd), v prod deaktivovať `previous` revízie (`scripts/release.sh cleanup` +
-upraviť filter), vypnúť job `traffic`, keď sa demo neukazuje.
+Škálovanie na nulu platí pre revízie vytvorené z aktuálneho Bicepu. Staršie revízie v prod
+(`production`, `previous`) si nechávajú pôvodné minimum replík, kým ich release nenahradí
+a `scripts/release.sh cleanup` nedeaktivuje.
+
+Kedy sa platí viac: počas simulácie nákupov a pri ručne zapnutých replikách (0,25 vCPU / 0,5 GiB
+replika ≈ 0,5 USD/deň). Studený štart: prvý request po nečinnosti trvá niekoľko sekúnd, pred
+ukážkou appku otvor (alebo spusti krátku simuláciu na `/ops/traffic`).
+
+### Free Azure SQL len v teste
+
+Free tier má limit **10 databáz na subscription** (Zrnko potrebuje 2 × 6) a databáza sa po
+15 minútach nečinnosti uspí - prvý request potom čaká na jej prebudenie. Preto je free len test
+(`sqlUseFreeLimit = true` v `main.test.bicepparam`), ktorý sa naživo neukazuje. Prod ostáva na Basic.
+Free tier sa dá zapnúť len pri vytvorení databázy - existujúcu Basic databázu neprevedie.
+Elastic pool sa nevyplatí: najmenší Basic pool (50 eDTU) ≈ 75 USD/mesiac a free databázy v ňom byť nemôžu.
 
 ## Jednorazové nastavenie
 
@@ -130,8 +138,12 @@ Administrator) do subscription.
      --subscription <SUBSCRIPTION_ID> \
      --repo <owner>/<repo> \
      --location westeurope \
-     --approver-self          # voliteľné: ty budeš schvaľovať nasadenia do production
+     --approver-self \
+     --expires-on 2026-12-11
    ```
+
+   Voliteľné: `--approver-self` - nasadenia do production schvaľuješ ty; `--expires-on` - v ten
+   deň o 20:00 workflow Teardown obe prostredia zmaže (pozri [Zrušenie prostredí](#zrušenie-prostredí)).
 
    Skript vytvorí:
    - resource groups `rg-zrnko-test` a `rg-zrnko-prod`,
@@ -191,6 +203,7 @@ Administrator) do subscription.
 | **Infra** (`infra.yml`) | push do `infra/**`, ručne | Validate → test (what-if + deploy) → production (schválenie, what-if + deploy). |
 | **Deploy** (`deploy.yml`) | po úspešnom CI na `main`, ručne | Build image raz → test → smoke → production: staging → smoke → swap. |
 | **Rollback** (`rollback.yml`) | ručne | Prepne prod traffic späť na predchádzajúcu revíziu. |
+| **Teardown** (`teardown.yml`) | denne 20:00 SEČ, ručne | Zmaže `rg-zrnko-test` a `rg-zrnko-prod`, keď nastane dátum v ich tagu `expiresOn`. Potom sa sám vypne. |
 
 Infra deploy si pred nasadením načíta aktuálne image a rozdelenie trafficu Container Apps
 (`scripts/get-app-state.sh`) a pošle ich do Bicep — infra zmena tak **neprepíše** verziu nasadenú
@@ -254,6 +267,32 @@ Lokálne (s `az login`) to isté: `scripts/release.sh rollback prod [suffix]`.
 
 ## Zrušenie prostredí
 
+### Automaticky (dátum spotreby)
+
+Bootstrap s `--expires-on YYYY-MM-DD` (len v režime `--mode identity`, dátum nesmie byť v minulosti)
+dá obom resource groups tag `expiresOn` a vytvorí GitHub environment `teardown` (len z `main`, bez
+schvaľovania). Workflow **Teardown** beží každý deň o 19:00 UTC (v zime 20:00, v lete 21:00) a v deň
+`expiresOn` alebo neskôr zmaže obe resource groups, každú jej vlastnou identitou. GitHub môže
+plánovaný beh oneskoriť, zvyčajne o pár minút.
+
+Opakovaný beh bootstrapu bez `--expires-on` existujúci dátum zachová. Ak RG tag `expiresOn` stratí,
+Teardown skončí chybou (červený beh + e-mail), aby sa na to neprišlo až po mesiaci.
+
+Identity pre GitHub Actions sú v tých istých resource groups a majú práva len na ne, nie na celú
+subscription. Po zmazaní teda pipeline nemá ako sa do Azure prihlásiť a nič nové nevytvorí,
+ani keby ju niekto spustil. Znova to otvorí len ďalší beh bootstrapu účtom s právami Owner.
+Keď sú obe RG preč, Teardown sa sám vypne. Ak ich zmažeš ručne, vypni ho:
+`gh workflow disable teardown.yml`.
+
+> Pozor: job s `environment: teardown` dostane token produkčnej identity bez schvaľovania
+> (inak by sa produkcia v noci nezmazala). Je to bezpečné len preto, že environment povolí
+> iba vetvu `main` a do nej pushuje len vlastník repozitára.
+
+Ručne: Actions → Teardown → Run workflow, `dry_run` len vypíše, čo by sa stalo, `force` zmaže hneď.
+Dátum sa dá posunúť zmenou tagu `expiresOn` na resource groups.
+
+### Ručne
+
 ```bash
 az group delete -n rg-zrnko-test --yes --no-wait
 az group delete -n rg-zrnko-prod --yes --no-wait
@@ -276,6 +315,7 @@ infra/
   static-web-app/             staticwebapp.config.json (SPA fallback, hlavičky)
 scripts/
   bootstrap-azure.sh          jednorazové prepojenie Azure ↔ GitHub (OIDC)
+  teardown-rg.sh              zmaže resource group po dátume v tagu expiresOn (volá teardown.yml)
   deploy-infra.sh             what-if / deploy Bicep (volá infra.yml)
   get-app-state.sh            aktuálne image + traffic pre Bicep
   release.sh                  deploy / stage / swap / cleanup / rollback revízií

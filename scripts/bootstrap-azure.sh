@@ -12,11 +12,14 @@
 #                                  (fallback; vyžaduje právo vytvárať app registrations),
 #   4. priradí role na resource groups (Contributor + obmedzený RBAC Administrator,
 #      lebo Bicep priraďuje roly managed identite aplikácií),
-#   5. vytvorí GitHub environments `test` a `production` a nastaví secrets cez `gh`.
+#   5. vytvorí GitHub environments `test` a `production` a nastaví secrets cez `gh`,
+#   6. s --expires-on dá resource groups tag expiresOn a pripraví environment `teardown`
+#      pre workflow teardown.yml, ktorý ich v ten deň zmaže (aj s identitami pre Actions).
 #
 # Použitie:
 #   scripts/bootstrap-azure.sh --subscription <id> --repo <owner/repo> \
-#       [--location westeurope] [--mode identity|app] [--approver-self]
+#       [--location westeurope] [--mode identity|app] [--approver-self] \
+#       [--expires-on YYYY-MM-DD]
 #
 # Predpoklady: az (prihlásený: `az login`), gh (prihlásený: `gh auth login`), jq.
 # Potrebné práva: Owner (alebo Contributor + User Access Administrator) na subscription,
@@ -31,6 +34,7 @@ LOCATION="westeurope"
 MODE="identity"
 APPROVER_SELF=false
 ENVIRONMENTS=(test prod)
+EXPIRES_ON=""
 
 usage() {
   sed -n '2,26p' "$0"
@@ -44,6 +48,7 @@ while [[ $# -gt 0 ]]; do
     --location) LOCATION="$2"; shift 2 ;;
     --mode) MODE="$2"; shift 2 ;;
     --approver-self) APPROVER_SELF=true; shift ;;
+    --expires-on) EXPIRES_ON="$2"; shift 2 ;;
     -h | --help) usage 0 ;;
     *) echo "Neznámy parameter: $1" >&2; usage 1 ;;
   esac
@@ -52,6 +57,13 @@ done
 [[ -n "$SUBSCRIPTION_ID" && -n "$REPO" ]] || usage 1
 [[ "$MODE" == "identity" || "$MODE" == "app" ]] || { echo "--mode musí byť identity alebo app" >&2; exit 1; }
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "--repo musí byť v tvare owner/repo" >&2; exit 1; }
+if [[ -n "$EXPIRES_ON" ]]; then
+  # V režime app identity žijú v Entra ID, nie v RG - zmazanie RG by pipeline nezamklo.
+  [[ "$MODE" == "identity" ]] || { echo "--expires-on funguje len s --mode identity" >&2; exit 1; }
+  parsed="$(date -j -f %Y-%m-%d "$EXPIRES_ON" +%F 2>/dev/null || date -d "$EXPIRES_ON" +%F 2>/dev/null || true)"
+  [[ "$parsed" == "$EXPIRES_ON" ]] || { echo "--expires-on musí byť platný dátum YYYY-MM-DD" >&2; exit 1; }
+  [[ ! "$EXPIRES_ON" < "$(TZ=Europe/Bratislava date +%F)" ]] || { echo "--expires-on nesmie byť v minulosti" >&2; exit 1; }
+fi
 
 step() { printf '\n\033[1;36m━━ %s\033[0m\n' "$*"; }
 ok() { printf '  \033[32m✔\033[0m %s\n' "$*"; }
@@ -101,12 +113,27 @@ assign_role() {
   az role assignment create "${args[@]}"
 }
 
+# Začiatok OIDC subjectu, ktorý GitHub posiela. Nové repozitáre majú nemenný tvar
+# s ID vlastníka a repa (repo:owner@123/name@456), staršie repo:owner/name.
+# Chybu gh api neprehĺtame - zlý prefix by pri opakovanom behu pokazil funkčné credentials.
+oidc_sub="$(gh api "repos/$REPO/actions/oidc/customization/sub")" \
+  || { echo "Nepodarilo sa načítať OIDC nastavenie repozitára $REPO (gh api)" >&2; exit 1; }
+if [[ "$(jq -r '.use_default' <<<"$oidc_sub")" != "true" ]]; then
+  echo "Repozitár $REPO má vlastný tvar OIDC subjectu (include_claim_keys) - skript ho nepodporuje" >&2
+  exit 1
+fi
+SUB_PREFIX="$(jq -r '.sub_claim_prefix // empty' <<<"$oidc_sub")"
+SUB_PREFIX="${SUB_PREFIX:-repo:$REPO}"
+info "OIDC subject: $SUB_PREFIX:…"
+
 # federated_subjects <env> → OIDC subjects, ktoré smú získať token za danú identitu.
 federated_subjects() {
   local env="$1"
-  echo "repo:$REPO:environment:$(gh_env "$env")"
+  echo "$SUB_PREFIX:environment:$(gh_env "$env")"
   # Joby bez GitHub environment (build image, prepare) bežia na main → test identita.
-  [[ "$env" == "test" ]] && echo "repo:$REPO:ref:refs/heads/main"
+  [[ "$env" == "test" ]] && echo "$SUB_PREFIX:ref:refs/heads/main"
+  # Workflow teardown.yml maže obe RG, každú vlastnou identitou (bez schvaľovania produkcie).
+  [[ -n "$EXPIRES_ON" ]] && echo "$SUB_PREFIX:environment:teardown"
   return 0
 }
 
@@ -130,9 +157,15 @@ done
 
 step "Resource groups"
 for env in "${ENVIRONMENTS[@]}"; do
-  az group create -n "rg-zrnko-$env" -l "$LOCATION" \
-    --tags application=zrnko environment="$env" managed-by=bicep purpose=fri-uniza-demo -o none
-  ok "rg-zrnko-$env ($LOCATION)"
+  rg_tags=(application=zrnko managed-by=bicep purpose=fri-uniza-demo environment="$env")
+  # `group create` prepíše všetky tagy - bez --expires-on zachováme existujúci dátum.
+  expires="$EXPIRES_ON"
+  if [[ -z "$expires" && "$(az group exists -n "rg-zrnko-$env")" == "true" ]]; then
+    expires="$(az group show -n "rg-zrnko-$env" --query "tags.expiresOn" -o tsv)"
+  fi
+  [[ -n "$expires" ]] && rg_tags+=(expiresOn="$expires")
+  az group create -n "rg-zrnko-$env" -l "$LOCATION" --tags "${rg_tags[@]}" -o none
+  ok "rg-zrnko-$env ($LOCATION${expires:+, zmaže sa $expires})"
 done
 
 # Bez asociatívnych polí — skript má bežať aj v bash 3.2 (predvolený na macOS).
@@ -153,8 +186,15 @@ for env in "${ENVIRONMENTS[@]}"; do
     while IFS= read -r subject; do
       i=$((i + 1))
       cred="github-$(gh_env "$env")-$i"
-      if az identity federated-credential show -n "$cred" --identity-name "$name" -g "$rg" >/dev/null 2>&1; then
+      [[ "$subject" == *":environment:teardown" ]] && cred="github-teardown"
+      current="$(az identity federated-credential show -n "$cred" --identity-name "$name" -g "$rg" --query subject -o tsv 2>/dev/null || true)"
+      if [[ "$current" == "$subject" ]]; then
         ok "federated credential $cred už existuje"
+      elif [[ -n "$current" ]]; then
+        az identity federated-credential update -n "$cred" --identity-name "$name" -g "$rg" \
+          --issuer "https://token.actions.githubusercontent.com" \
+          --subject "$subject" --audiences "api://AzureADTokenExchange" -o none
+        ok "federated credential $cred opravená → $subject"
       else
         az identity federated-credential create -n "$cred" --identity-name "$name" -g "$rg" \
           --issuer "https://token.actions.githubusercontent.com" \
@@ -179,12 +219,16 @@ for env in "${ENVIRONMENTS[@]}"; do
     while IFS= read -r subject; do
       i=$((i + 1))
       cred="github-$(gh_env "$env")-$i"
-      if az ad app federated-credential show --id "$app_id" --federated-credential-id "$cred" >/dev/null 2>&1; then
+      params="$(jq -cn --arg name "$cred" --arg subject "$subject" \
+        '{name: $name, issuer: "https://token.actions.githubusercontent.com", subject: $subject, audiences: ["api://AzureADTokenExchange"]}')"
+      current="$(az ad app federated-credential show --id "$app_id" --federated-credential-id "$cred" --query subject -o tsv 2>/dev/null || true)"
+      if [[ "$current" == "$subject" ]]; then
         ok "federated credential $cred už existuje"
+      elif [[ -n "$current" ]]; then
+        az ad app federated-credential update --id "$app_id" --federated-credential-id "$cred" --parameters "$params" -o none
+        ok "federated credential $cred opravená → $subject"
       else
-        az ad app federated-credential create --id "$app_id" --parameters "$(jq -cn \
-          --arg name "$cred" --arg subject "$subject" \
-          '{name: $name, issuer: "https://token.actions.githubusercontent.com", subject: $subject, audiences: ["api://AzureADTokenExchange"]}')" -o none
+        az ad app federated-credential create --id "$app_id" --parameters "$params" -o none
         ok "federated credential $cred → $subject"
       fi
     done < <(federated_subjects "$env")
@@ -242,6 +286,18 @@ set_secrets "$(get_id CLIENT_ID test)" --repo "$REPO" --env test
 ok "environment test secrets"
 set_secrets "$(get_id CLIENT_ID prod)" --repo "$REPO" --env production
 ok "environment production secrets"
+
+if [[ -n "$EXPIRES_ON" ]]; then
+  jq -cn --argjson p "$main_only_policy" '{deployment_branch_policy: $p}' \
+    | gh api -X PUT "repos/$REPO/environments/teardown" --input - --silent
+  allow_main_only teardown
+  gh secret set AZURE_CLIENT_ID_TEST --body "$(get_id CLIENT_ID test)" --repo "$REPO" --env teardown
+  gh secret set AZURE_CLIENT_ID_PROD --body "$(get_id CLIENT_ID prod)" --repo "$REPO" --env teardown
+  gh secret set AZURE_TENANT_ID --body "$TENANT_ID" --repo "$REPO" --env teardown
+  gh secret set AZURE_SUBSCRIPTION_ID --body "$SUBSCRIPTION_ID" --repo "$REPO" --env teardown
+  gh workflow enable teardown.yml --repo "$REPO" >/dev/null 2>&1 || true
+  ok "environment teardown (len z main) - teardown.yml zmaže RG $EXPIRES_ON večer"
+fi
 
 # ---------------------------------------------------------------------------
 cat <<EOF

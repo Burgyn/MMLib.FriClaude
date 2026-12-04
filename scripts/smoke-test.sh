@@ -24,7 +24,8 @@ check() {
   local name="$1" url="$2" assertion="$3" expected="${4:-200}" body status started elapsed
   body="$(mktemp)"
   started=$(date +%s%3N 2>/dev/null || date +%s000)
-  status="$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 "$url" || echo 000)"
+  # Opakovanie pri timeoute: služby škálujú na nulu a prvý request ich štartuje.
+  status="$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors "$url" || echo 000)"
   elapsed=$(($(date +%s%3N 2>/dev/null || date +%s000) - started))
 
   local result="✅"
@@ -48,6 +49,10 @@ check() {
 
 log "Čakám, kým gateway odpovie na /health (max ${WARMUP_TIMEOUT_SECONDS}s)…"
 "$SCRIPT_DIR/wait-for-url.sh" "$GATEWAY_URL/health" "$WARMUP_TIMEOUT_SECONDS"
+# Gateway /health netestuje závislosti - prebudíme aj služby za ňou (škálujú na nulu).
+for path in /api/catalog/categories /api/warehouse/stock "/api/orders?email=smoke-test%40zrnko.sk"; do
+  "$SCRIPT_DIR/wait-for-url.sh" "$GATEWAY_URL$path" "$WARMUP_TIMEOUT_SECONDS"
+done
 
 check "Gateway health" "$GATEWAY_URL/health" ""
 check "Kategórie" "$GATEWAY_URL/api/catalog/categories" 'type == "array" and length > 0'

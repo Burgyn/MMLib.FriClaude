@@ -46,9 +46,12 @@ Na prednáške: beh Deploy s čakaním na schválenie, Revisions v Azure portál
 
 ## 4. Monitoring a chaos (sekcia „produkcia“)
 
-Job `traffic` beží každých 5 minút a simuluje nákupy, takže Application Insights má dáta.
+Appky škálujú na nulu a job `traffic` sa spúšťa len ručne. Pred ukážkou spusti simuláciu nákupov na
+`/ops/traffic` (alebo `az containerapp job start -n caj-zrnko-traffic-prod -g rg-zrnko-prod`), aby
+Application Insights mal dáta a appky boli zahriate.
 
-Chaos (spomalenie a chyby skladu), pár hodín pred nahrávaním screenshotov:
+Chaos (spomalenie a chyby skladu) zapni počas bežiacej simulácie. Nastavenie je len v pamäti
+repliky warehouse: keď sa sklad po ~5 minútach nečinnosti uspí, chaos sa vypne.
 
 ```bash
 GW=https://<gateway-fqdn>

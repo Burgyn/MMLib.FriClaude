@@ -93,6 +93,29 @@ var probes = isPlaceholderImage
       }
     ]
 
+@description('''Service Bus subscriptions, ktoré služba číta: [{ topic: string, subscription: string }].
+Pri minReplicas 0 ju prebudí správa v subscription (KEDA azure-servicebus, prihlásenie identitou).''')
+param serviceBusSubscriptions array = []
+
+@description('Názov Service Bus namespace (bez .servicebus.windows.net), povinný pri serviceBusSubscriptions.')
+param serviceBusNamespace string = ''
+
+var serviceBusScaleRules = [
+  for sub in serviceBusSubscriptions: {
+    name: 'sb-${sub.topic}-${sub.subscription}'
+    custom: {
+      type: 'azure-servicebus'
+      metadata: {
+        namespace: serviceBusNamespace
+        topicName: sub.topic
+        subscriptionName: sub.subscription
+        messageCount: '5'
+      }
+      identity: identityId
+    }
+  }
+]
+
 var httpScaleRules = hasIngress
   ? [
       {
@@ -106,7 +129,7 @@ var httpScaleRules = hasIngress
     ]
   : []
 
-resource app 'Microsoft.App/containerApps@2024-03-01' = {
+resource app 'Microsoft.App/containerApps@2025-01-01' = {
   name: name
   location: location
   tags: union(tags, { 'zrnko-service': serviceName })
@@ -155,7 +178,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       scale: {
         minReplicas: minReplicas
         maxReplicas: maxReplicas
-        rules: httpScaleRules
+        rules: concat(httpScaleRules, serviceBusScaleRules)
       }
     }
   }

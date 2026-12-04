@@ -129,4 +129,4 @@ DB schémy: EF Core migrácie, aplikované pri štarte (`Database.MigrateAsync()
 - Azure: jedna user-assigned managed identity `id-zrnko-<env>` pre všetky appky; je Entra admin SQL servera (netreba T-SQL granty), má `Azure Service Bus Data Owner`, `Storage Blob Data Contributor`, `AcrPull`.
 - Frontend: Azure Static Web App. Angular si pri štarte načíta `/config.json` `{ "apiBaseUrl": "https://<gateway-fqdn>" }`. Lokálne (Aspire) `apiBaseUrl` = `""` a dev server proxy-uje `/api` na gateway (proxy target z env `services__gateway__http__0` alebo `GATEWAY_URL`).
 - Prostredia: `test` a `prod` (resource groups `rg-zrnko-test`, `rg-zrnko-prod`). Prod Container Apps v **multiple revision mode**: nová verzia sa nasadí ako revízia s labelom `staging` na 0 % trafficu (nad produkčnými dátami), prebehnú smoke testy na staging label URL, potom sa traffic prepne na 100 % a label sa presunie (= „swap“). Rollback = prepnúť späť na predchádzajúcu revíziu.
-- Jobs: Container Apps Jobs — `traffic` (cron každých 5 min, ~60 s simulácie), `daily-report` (cron denne 05:00).
+- Jobs: Container Apps Jobs — `traffic` (spúšťa sa ručne, ~60 s simulácie), `daily-report` (cron denne 05:00).
