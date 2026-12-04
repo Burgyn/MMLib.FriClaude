@@ -63,7 +63,7 @@ Jedno prostredie = jedna resource group (`rg-zrnko-test`, `rg-zrnko-prod`), jedn
 | Application Insights | `appi-zrnko-<env>` | Workspace-based; Application Map, distribuované trace cez všetky služby. |
 | Managed identity | `id-zrnko-<env>` | Jedna identita pre všetky appky: AcrPull, Service Bus Data Owner, Storage Blob Data Contributor, Entra admin SQL. |
 | Container Registry | `crzrnko<env><suffix>` | Basic, admin user vypnutý. Image sa buildí **raz** do test ACR a do prod sa kopíruje `az acr import` (rovnaký digest). |
-| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. |
+| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. Beží v regióne podľa `sqlLocation` (France Central): subscription nedovolí vytvoriť SQL server vo West ani North Europe (`RegionDoesNotAllowProvisioning`). Región servera sa po vytvorení nedá zmeniť. |
 | Service Bus | `sbns-zrnko-<env>-<suffix>` | Standard (Basic nemá topics). Topics `orders`, `invoices` + subscriptions. SAS vypnuté. |
 | Storage | `stzrnko<env><suffix>` | Kontajnery `products` (verejné čítanie fotiek), `invoices`, `reports`. Shared key vypnutý, TLS 1.2. |
 | Container Apps env | `cae-zrnko-<env>` | Workload profiles, len Consumption profil — platí sa za reálne využitie. |
@@ -89,7 +89,7 @@ SKU je parameter `sqlDatabaseSku`, takže prechod na S0 alebo elastic pool je je
 
 ## Odhad nákladov
 
-Hrubý odhad pre West Europe, pay-as-you-go ceny, USD, bez reálnych dát z Cost Management.
+Hrubý odhad pre West Europe (SQL vo France Central, ceny porovnateľné), pay-as-you-go ceny, USD, bez reálnych dát z Cost Management.
 **Predpoklady:** všetky appky škálujú na nulu a väčšinu času nebežia (demo sa ukazuje pár hodín),
 `traffic` job beží len ručne, telemetria pár GB mesačne.
 
@@ -141,6 +141,8 @@ Administrator) do subscription.
      --approver-self \
      --expires-on 2026-12-11
    ```
+
+   `--location` určuje región resource groups a appiek; SQL ide do regiónu podľa `sqlLocation` v `infra/main.<env>.bicepparam`.
 
    Voliteľné: `--approver-self` - nasadenia do production schvaľuješ ty; `--expires-on` - v ten
    deň o 20:00 workflow Teardown obe prostredia zmaže (pozri [Zrušenie prostredí](#zrušenie-prostredí)).

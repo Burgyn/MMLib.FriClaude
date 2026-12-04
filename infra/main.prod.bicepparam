@@ -24,3 +24,6 @@ param logDailyQuotaGb = 2
 param existingApps = json(readEnvironmentVariable('ZRNKO_EXISTING_APPS', '{}'))
 
 param chaosKey = readEnvironmentVariable('ZRNKO_CHAOS_KEY', '')
+
+// Subscription VS 50 má vytváranie SQL serverov obmedzené vo West aj North Europe (RegionDoesNotAllowProvisioning). France Central je dostupný a najbližšie k appkám vo West Europe.
+param sqlLocation = 'francecentral'
