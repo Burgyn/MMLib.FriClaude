@@ -219,14 +219,17 @@ jobs:
           docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
 
       - name: API tests (TeaPie)
-        run: teapie test tests/teapie --report-file "$RUNNER_TEMP/teapie-report.xml"
+        # Report v repe, nie v RUNNER_TEMP: hashFiles() v podmienke reportu vidí len súbory v GITHUB_WORKSPACE.
+        run: |
+          mkdir -p TestResults
+          teapie test tests/teapie --report-file TestResults/teapie-report.xml
 
       - name: TeaPie report
         uses: dorny/test-reporter@v3
-        if: ${{ !cancelled() && hashFiles(format('{0}/teapie-report.xml', runner.temp)) != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() && hashFiles('TestResults/teapie-report.xml') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         with:
           name: "API tests (TeaPie)"
-          path: ${{ runner.temp }}/teapie-report.xml
+          path: TestResults/teapie-report.xml
           reporter: java-junit
           fail-on-empty: false
 
