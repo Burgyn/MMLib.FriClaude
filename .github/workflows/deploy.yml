@@ -85,6 +85,23 @@ jobs:
           echo "login_server=$server" >> "$GITHUB_OUTPUT"
           echo "Registry: $name ($server)"
 
+      - name: Checkout release scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.version.outputs.sha }}
+          sparse-checkout: scripts
+
+      # Zmeny oproti verzii, ktorá v prode práve dostáva traffic - vidno ich aj pri schvaľovaní produkcie.
+      - name: Release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          prod_image="$(az containerapp revision list -g rg-zrnko-prod -n ca-zrnko-gateway-prod \
+            --query "sort_by([?properties.trafficWeight > \`0\`], &properties.trafficWeight)[-1].properties.template.containers[0].image" \
+            -o tsv 2>/dev/null)" || prod_image=""
+          scripts/release-notes.sh "${prod_image##*:}" "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
   images:
     name: "Image · ${{ matrix.image }}"
     needs: prepare
