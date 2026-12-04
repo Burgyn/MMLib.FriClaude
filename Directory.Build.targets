@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup Condition="'$(ContainerRepository)' != ''">
     <EnableSdkContainerSupport>true</EnableSdkContainerSupport>
+    <!-- Lokálny default. Deploy ho prepíše cez -p:ContainerImageTags=<sha>; ContainerImageTag (jednotné číslo) nepoužívať, spolu s týmto padne na CONTAINER2008. -->
     <ContainerImageTags>latest</ContainerImageTags>
   </PropertyGroup>
 
