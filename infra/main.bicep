@@ -75,6 +75,9 @@ param extraTags object = {}
 // -----------------------------------------------------------------------------
 
 var suffix = take(uniqueString(subscription().id, resourceGroup().id), 5)
+// SQL server má vlastný suffix aj podľa regiónu: ARM si pamätá názov servera, ktorého vytvorenie zlyhalo,
+// a rovnaký názov v inom regióne odmietne (InvalidResourceLocation).
+var sqlSuffix = take(uniqueString(subscription().id, resourceGroup().id, sqlLocation), 5)
 
 var tags = union(
   {
@@ -91,7 +94,7 @@ var names = {
   appInsights: 'appi-zrnko-${environmentName}'
   identity: 'id-zrnko-${environmentName}'
   registry: 'crzrnko${environmentName}${suffix}'
-  sqlServer: 'sql-zrnko-${environmentName}-${suffix}'
+  sqlServer: 'sql-zrnko-${environmentName}-${sqlSuffix}'
   serviceBus: 'sbns-zrnko-${environmentName}-${suffix}'
   storage: 'stzrnko${environmentName}${suffix}'
   containerAppsEnvironment: 'cae-zrnko-${environmentName}'
