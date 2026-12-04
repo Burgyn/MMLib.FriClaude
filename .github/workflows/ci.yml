@@ -129,6 +129,9 @@ jobs:
       - name: Teardown script tests
         run: tests/scripts/teardown-rg.test.sh
 
+      - name: Release script tests
+        run: tests/scripts/release.test.sh
+
       - name: Summary
         run: |
           {
