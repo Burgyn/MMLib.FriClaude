@@ -8,6 +8,7 @@
 #   release.sh deploy-workers <env> <registry> <tag> <suffix>  # notifications + Container Apps Jobs
 #   release.sh cleanup       <env>                             # prod: deaktivuje revízie okrem production/previous
 #   release.sh rollback      <env> [suffix]                    # prod: traffic späť na `previous` (alebo danú revíziu)
+#   release.sh wait-revision <rg> <app> <revision>             # počká, kým je revízia zdravá alebo nasadená so škálovaním na nulu
 #
 # Názov revízie: <app>--<suffix>, napr. ca-zrnko-catalog-prod--v42-1a2b3c4.
 # Všetky príkazy sú idempotentné (re-run jobu nespadne na „revision already exists“).
@@ -33,9 +34,11 @@ revision_fqdn() { # <rg> <app> <revision>
 wait_for_revision() { # <rg> <app> <revision>
   local rg="$1" app="$2" rev="$3" waited=0 state health provisioning replicas
   while true; do
-    read -r state health provisioning replicas < <(az containerapp revision show -g "$rg" -n "$app" --revision "$rev" \
-      --query "[properties.runningState, properties.healthState, properties.provisioningState, properties.replicas]" \
-      -o tsv | tr '\n' ' ')
+    # Jeden riadok oddelený '|': prázdna hodnota (null počas provisioningu) neposunie ostatné polia.
+    # Pri chybe az zostanú polia prázdne a slučka čaká až do timeoutu.
+    IFS='|' read -r state health provisioning replicas < <(az containerapp revision show -g "$rg" -n "$app" --revision "$rev" \
+      --query "join('|', [properties.runningState || '', properties.healthState || '', properties.provisioningState || '', to_string(properties.replicas || \`0\`)])" \
+      -o tsv) || true
     case "$health" in
       Healthy)
         ok "$rev je zdravá ($state)"
@@ -281,8 +284,9 @@ case "$command" in
     ;;
   cleanup) cmd_cleanup "$@" ;;
   rollback) cmd_rollback "$@" ;;
+  wait-revision) wait_for_revision "$@" ;;
   *)
-    sed -n '3,12p' "$0"
+    sed -n '3,13p' "$0"
     exit 2
     ;;
 esac
