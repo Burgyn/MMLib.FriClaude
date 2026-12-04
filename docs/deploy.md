@@ -63,7 +63,7 @@ Jedno prostredie = jedna resource group (`rg-zrnko-test`, `rg-zrnko-prod`), jedn
 | Application Insights | `appi-zrnko-<env>` | Workspace-based; Application Map, distribuované trace cez všetky služby. |
 | Managed identity | `id-zrnko-<env>` | Jedna identita pre všetky appky: AcrPull, Service Bus Data Owner, Storage Blob Data Contributor, Entra admin SQL. |
 | Container Registry | `crzrnko<env><suffix>` | Basic, admin user vypnutý. Image sa buildí **raz** do test ACR a do prod sa kopíruje `az acr import` (rovnaký digest). |
-| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. Beží v regióne podľa `sqlLocation` (France Central): subscription nedovolí vytvoriť SQL server vo West ani North Europe (`RegionDoesNotAllowProvisioning`). Región servera sa po vytvorení nedá zmeniť. |
+| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. Beží v regióne podľa `sqlLocation` (France Central): subscription nedovolí vytvoriť SQL server vo West ani North Europe (`RegionDoesNotAllowProvisioning`). Región servera sa po vytvorení nedá zmeniť: zmena `sqlLocation` vytvorí nový, prázdny server (suffix názvu závisí aj od regiónu). |
 | Service Bus | `sbns-zrnko-<env>-<suffix>` | Standard (Basic nemá topics). Topics `orders`, `invoices` + subscriptions. SAS vypnuté. |
 | Storage | `stzrnko<env><suffix>` | Kontajnery `products` (verejné čítanie fotiek), `invoices`, `reports`. Shared key vypnutý, TLS 1.2. |
 | Container Apps env | `cae-zrnko-<env>` | Workload profiles, len Consumption profil — platí sa za reálne využitie. |
