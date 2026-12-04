@@ -32,7 +32,7 @@ output() { [[ -n "${GITHUB_OUTPUT:-}" ]] && echo "$1" >>"$GITHUB_OUTPUT"; return
 summary() { echo "$1"; [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "$1" >>"$GITHUB_STEP_SUMMARY"; return 0; }
 
 # -o tsv explicitne: workflow má AZURE_CORE_OUTPUT=none a bez neho by az nevypísal nič.
-exists="$(az group exists -n "$RG" -o tsv)"
+exists="$(az group exists -n "$RG" -o tsv)" || exists="chyba az"
 case "$exists" in
   true) ;;
   false)
