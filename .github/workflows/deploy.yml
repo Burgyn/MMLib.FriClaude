@@ -45,6 +45,10 @@ jobs:
            github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # release notes: história behov Deploy
+      id-token: write
     outputs:
       sha: ${{ steps.version.outputs.sha }}
       suffix: ${{ steps.version.outputs.suffix }}
@@ -70,6 +74,23 @@ jobs:
             echo "| Spustil | ${GITHUB_EVENT_NAME} · @${GITHUB_ACTOR} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Checkout release scripts
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.version.outputs.sha }}
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      # Zmeny oproti verzii v prode (z histórie behov Deploy, bez Azure) - vidno ich aj pri schvaľovaní produkcie.
+      # Release notes nikdy nesmú zastaviť release.
+      - name: Release notes
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.version.outputs.sha }}
+        run: scripts/release-notes.sh "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Azure login (OIDC)
         uses: azure/login@v3
         with:
@@ -84,23 +105,6 @@ jobs:
           [[ -n "$server" ]] || { echo "::error::V rg-zrnko-test nie je container registry - najprv spusti workflow Infra."; exit 1; }
           echo "login_server=$server" >> "$GITHUB_OUTPUT"
           echo "Registry: $name ($server)"
-
-      - name: Checkout release scripts
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.version.outputs.sha }}
-          sparse-checkout: scripts
-
-      # Zmeny oproti verzii, ktorá v prode práve dostáva traffic - vidno ich aj pri schvaľovaní produkcie.
-      - name: Release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.version.outputs.sha }}
-        run: |
-          prod_image="$(az containerapp revision list -g rg-zrnko-prod -n ca-zrnko-gateway-prod \
-            --query "sort_by([?properties.trafficWeight > \`0\`], &properties.trafficWeight)[-1].properties.template.containers[0].image" \
-            -o tsv 2>/dev/null)" || prod_image=""
-          scripts/release-notes.sh "${prod_image##*:}" "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
 
   images:
     name: "Image · ${{ matrix.image }}"
