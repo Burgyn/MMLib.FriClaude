@@ -132,6 +132,9 @@ jobs:
       - name: Release script tests
         run: tests/scripts/release.test.sh
 
+      - name: Release notes tests
+        run: tests/scripts/release-notes.test.sh
+
       - name: Summary
         run: |
           {

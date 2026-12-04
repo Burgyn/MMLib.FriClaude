@@ -231,7 +231,7 @@ Administrator) do subscription.
 | **CodeQL** (`codeql.yml`) | PR, push, týždenne | Statická bezpečnostná analýza C#, TypeScript a GitHub Actions. |
 | **AI review** (`ai-review.yml`) | PR | Claude Code Action urobí review po slovensky podľa `CLAUDE.md`. Bez `ANTHROPIC_API_KEY` sa preskočí. |
 | **Infra** (`infra.yml`) | push do `infra/**`, ručne | Validate → test (what-if + deploy) → production (schválenie, what-if + deploy). |
-| **Deploy** (`deploy.yml`) | po úspešnom CI na `main`, ručne | Build image raz → test → smoke → production: staging → smoke → swap. |
+| **Deploy** (`deploy.yml`) | po úspešnom CI na `main`, ručne | Release notes → build image raz → test → smoke → production: staging → smoke → swap. Release notes (`scripts/release-notes.sh`) sú v súhrne behu, aj pri schvaľovaní produkcie: zoznam PR od commitu posledného úspešného prod nasadenia z histórie Deploy (ručný rollback mimo pipeline nevidí). Ich chyba release nezastaví. |
 | **Rollback** (`rollback.yml`) | ručne | Prepne prod traffic späť na predchádzajúcu revíziu. |
 | **Teardown** (`teardown.yml`) | denne 20:00 SEČ, ručne | Zmaže `rg-zrnko-test` a `rg-zrnko-prod`, keď nastane dátum v ich tagu `expiresOn`. Potom sa sám vypne. |
 
