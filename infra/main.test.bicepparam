@@ -20,6 +20,8 @@ param maxReplicas = 2
 param multipleRevisions = false
 
 param logDailyQuotaGb = 1
+// Test sa naživo neukazuje - free tier stačí, aj keď sa databázy uspávajú (prod ostáva Basic).
+param sqlUseFreeLimit = true
 
 // Aktuálne image/traffic nasadených appiek — plní ich infra.yml cez scripts/get-app-state.sh.
 param existingApps = json(readEnvironmentVariable('ZRNKO_EXISTING_APPS', '{}'))

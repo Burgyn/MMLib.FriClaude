@@ -63,7 +63,7 @@ Jedno prostredie = jedna resource group (`rg-zrnko-test`, `rg-zrnko-prod`), jedn
 | Application Insights | `appi-zrnko-<env>` | Workspace-based; Application Map, distribuované trace cez všetky služby. |
 | Managed identity | `id-zrnko-<env>` | Jedna identita pre všetky appky: AcrPull, Service Bus Data Owner, Storage Blob Data Contributor, Entra admin SQL. |
 | Container Registry | `crzrnko<env><suffix>` | Basic, admin user vypnutý. Image sa buildí **raz** do test ACR a do prod sa kopíruje `az acr import` (rovnaký digest). |
-| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz × **Basic (5 DTU)** — viď nižšie. |
+| Azure SQL | `sql-zrnko-<env>-<suffix>` | Entra-only autentifikácia, 6 databáz: v teste **free tier** (serverless, uspáva sa), v prod **Basic (5 DTU)** — viď nižšie. |
 | Service Bus | `sbns-zrnko-<env>-<suffix>` | Standard (Basic nemá topics). Topics `orders`, `invoices` + subscriptions. SAS vypnuté. |
 | Storage | `stzrnko<env><suffix>` | Kontajnery `products` (verejné čítanie fotiek), `invoices`, `reports`. Shared key vypnutý, TLS 1.2. |
 | Container Apps env | `cae-zrnko-<env>` | Workload profiles, len Consumption profil — platí sa za reálne využitie. |
@@ -96,12 +96,12 @@ Hrubý odhad pre West Europe, pay-as-you-go ceny, USD, bez reálnych dát z Cost
 | Položka | test | prod | Poznámka |
 |---|---:|---:|---|
 | Container Apps + Jobs | ~0-5 | ~0-5 | bez replík sa neplatí; mesačný free grant pokryje krátke dema |
-| Azure SQL (6× Basic) | ~30 | ~30 | platí sa stále, aj keď appky spia |
+| Azure SQL | 0 | ~30 | test free tier (po minutí limitu sa do konca mesiaca vypne), prod 6× Basic platí stále |
 | Service Bus Standard | ~10 | ~10 | základný poplatok |
 | Container Registry Basic | ~5 | ~5 | |
 | Log Analytics + App Insights | ~5 | ~5 | denný strop 1 / 2 GB |
 | Storage, Static Web App (Free) | <1 | <1 | |
-| **Spolu** | **~50** | **~55** | **~3,5 USD/deň za obe prostredia** |
+| **Spolu** | **~20** | **~55** | **~2,5 USD/deň za obe prostredia** |
 
 Škálovanie na nulu platí pre revízie vytvorené z aktuálneho Bicepu. Staršie revízie v prod
 (`production`, `previous`) si nechávajú pôvodné minimum replík, kým ich release nenahradí
@@ -111,11 +111,13 @@ Kedy sa platí viac: počas simulácie nákupov a pri ručne zapnutých repliká
 replika ≈ 0,5 USD/deň). Studený štart: prvý request po nečinnosti trvá niekoľko sekúnd, pred
 ukážkou appku otvor (alebo spusti krátku simuláciu na `/ops/traffic`).
 
-### Prečo nie free Azure SQL
+### Free Azure SQL len v teste
 
 Free tier má limit **10 databáz na subscription** (Zrnko potrebuje 2 × 6) a databáza sa po
-15 minútach nečinnosti uspí - prvý request potom čaká na jej prebudenie, čo sa na živé demo nehodí.
-Basic za ~1 USD/deň na prostredie je predvídateľnejší.
+15 minútach nečinnosti uspí - prvý request potom čaká na jej prebudenie. Preto je free len test
+(`sqlUseFreeLimit = true` v `main.test.bicepparam`), ktorý sa naživo neukazuje. Prod ostáva na Basic.
+Free tier sa dá zapnúť len pri vytvorení databázy - existujúcu Basic databázu neprevedie.
+Elastic pool sa nevyplatí: najmenší Basic pool (50 eDTU) ≈ 75 USD/mesiac a free databázy v ňom byť nemôžu.
 
 ## Jednorazové nastavenie
 

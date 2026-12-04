@@ -54,6 +54,9 @@ param sqlDatabaseSku object = {
   capacity: 5
 }
 
+@description('Databázy vo free tieri Azure SQL namiesto sqlDatabaseSku (viď modules/sql.bicep).')
+param sqlUseFreeLimit bool = false
+
 @description('Denný strop ingestu logov (GB).')
 param logDailyQuotaGb int = 1
 
@@ -225,6 +228,7 @@ module sql 'modules/sql.bicep' = {
     adminIdentityClientId: identity.outputs.clientId
     databaseNames: databaseNames
     databaseSku: sqlDatabaseSku
+    useFreeLimit: sqlUseFreeLimit
   }
 }
 

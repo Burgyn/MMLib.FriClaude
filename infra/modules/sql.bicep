@@ -26,6 +26,24 @@ param databaseSku object = {
 @description('Max veľkosť databázy v bajtoch (Basic max 2 GB).')
 param maxSizeBytes int = 2147483648
 
+@description('''Free tier (General Purpose serverless, 100 000 vCore-s mesačne na databázu, max 10 na
+subscription). Po 15 minútach nečinnosti sa uspí a po minutí limitu sa do konca mesiaca vypne
+(AutoPause, nič sa nedoplatí). Dá sa zapnúť len pri vytvorení databázy, existujúcu neprevedie.''')
+param useFreeLimit bool = false
+
+var freeSku = {
+  name: 'GP_S_Gen5_1'
+  tier: 'GeneralPurpose'
+  family: 'Gen5'
+  capacity: 1
+}
+
+var freeProperties = {
+  useFreeLimit: true
+  freeLimitExhaustionBehavior: 'AutoPause'
+  minCapacity: json('0.5')
+}
+
 resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
   name: serverName
   location: location
@@ -62,13 +80,16 @@ resource databases 'Microsoft.Sql/servers/databases@2023-08-01' = [
     name: db
     location: location
     tags: union(tags, { 'zrnko-database': db })
-    sku: databaseSku
-    properties: {
-      collation: 'SQL_Latin1_General_CP1_CI_AS'
-      maxSizeBytes: maxSizeBytes
-      requestedBackupStorageRedundancy: 'Local'
-      zoneRedundant: false
-    }
+    sku: useFreeLimit ? freeSku : databaseSku
+    properties: union(
+      {
+        collation: 'SQL_Latin1_General_CP1_CI_AS'
+        maxSizeBytes: maxSizeBytes
+        requestedBackupStorageRedundancy: 'Local'
+        zoneRedundant: false
+      },
+      useFreeLimit ? freeProperties : {}
+    )
   }
 ]
 
