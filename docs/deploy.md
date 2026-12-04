@@ -132,7 +132,8 @@ Elastic pool sa nevyplatí: najmenší Basic pool (50 eDTU) ≈ 75 USD/mesiac a 
 - **Detail:** súhrn služieb (p50, p95, chyby), závislosti (SQL, HTTP, Service Bus, Blob), top výnimky.
 
 Zákazníka identifikuje span atribút `zrnko.customer` na `POST /api/orders` - skrátený SHA-256
-normalizovaného e-mailu, nikdy e-mail. Dashboard sa mení len cez Bicep: úpravy v portáli prepíše
+normalizovaného e-mailu, nie e-mail. Je to pseudonym, nie anonymizácia (známy e-mail sa dá spätne
+overiť); v reálnej prevádzke by to bol HMAC s tajným kľúčom. Dashboard sa mení len cez Bicep: úpravy v portáli prepíše
 ďalší infra deploy.
 
 ### Redis

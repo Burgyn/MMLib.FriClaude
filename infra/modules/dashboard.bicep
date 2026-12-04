@@ -15,7 +15,7 @@ var bucket = '15m'
 var header = '''
 **Ako čítať dashboard**
 
-- **Biznis** - objednávky, tržby a unikátni zákazníci (pseudonymné ID, nie e-mail).
+- **Biznis** - objednávky, tržby a unikátni zákazníci (pseudonym z e-mailu, nie e-mail).
 - **Zdravie** - záťaž, latencia (p95) a chybovosť po službách.
 - **Detail** - súhrn služieb, závislosti (SQL, HTTP, Service Bus, Blob) a najčastejšie výnimky.
 

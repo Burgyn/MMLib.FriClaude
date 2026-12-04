@@ -67,6 +67,17 @@ public sealed class PlaceOrderHandlerTests
     }
 
     [Fact]
+    public async Task Order_with_unavailable_catalog_does_not_tag_customer()
+    {
+        var handler = CreateHandler(new FakeCatalog { IsDown = true }, new FakeWarehouse());
+        using var activity = new Activity("POST /api/orders").Start();
+
+        await handler.HandleAsync(TestOrders.ValidRequest(), TestContext.Current.CancellationToken);
+
+        Assert.Null(activity.GetTagItem(OrdersTelemetry.CustomerTag));
+    }
+
+    [Fact]
     public async Task Out_of_stock_order_is_not_saved_nor_published()
     {
         var handler = CreateHandler(new FakeCatalog(TestOrders.Brazil), new FakeWarehouse(ReservationOutcome.OutOfStock));
