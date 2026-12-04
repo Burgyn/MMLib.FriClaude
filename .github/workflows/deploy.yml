@@ -81,7 +81,7 @@ jobs:
       - name: Find container registry (test)
         id: registry
         run: |
-          read -r name server id < <(az acr list -g rg-zrnko-test --query "[0].[name, loginServer, id]" -o tsv | tr '\n' ' ')
+          read -r name server id < <(az acr list -g rg-zrnko-test --query "[0].[name, loginServer, id]" -o tsv | paste -sd ' ' -) || true
           [[ -n "$server" ]] || { echo "::error::V rg-zrnko-test nie je container registry — najprv spusti workflow Infra."; exit 1; }
           echo "login_server=$server" >> "$GITHUB_OUTPUT"
           echo "id=$id" >> "$GITHUB_OUTPUT"
@@ -308,7 +308,7 @@ jobs:
       - name: "Promote images: test ACR → prod ACR"
         id: registry
         run: |
-          read -r name server < <(az acr list -g rg-zrnko-prod --query "[0].[name, loginServer]" -o tsv | tr '\n' ' ')
+          read -r name server < <(az acr list -g rg-zrnko-prod --query "[0].[name, loginServer]" -o tsv | paste -sd ' ' -) || true
           echo "login_server=$server" >> "$GITHUB_OUTPUT"
           echo "### 📦 Promote images → \`$server\`" >> "$GITHUB_STEP_SUMMARY"
           for image in zrnko-gateway zrnko-catalog zrnko-orders zrnko-warehouse zrnko-loyalty zrnko-invoicing zrnko-notifications zrnko-jobs; do

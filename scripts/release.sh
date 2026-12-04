@@ -35,7 +35,7 @@ wait_for_revision() { # <rg> <app> <revision>
   while true; do
     read -r state health provisioning replicas < <(az containerapp revision show -g "$rg" -n "$app" --revision "$rev" \
       --query "[properties.runningState, properties.healthState, properties.provisioningState, properties.replicas]" \
-      -o tsv | tr '\n' ' ')
+      -o tsv | paste -sd ' ' -) || true
     case "$health" in
       Healthy)
         ok "$rev je zdravá ($state)"
