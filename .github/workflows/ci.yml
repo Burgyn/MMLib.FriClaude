@@ -126,6 +126,9 @@ jobs:
             echo "✔ infra/main.$env.bicepparam"
           done
 
+      - name: Teardown script tests
+        run: tests/scripts/teardown-rg.test.sh
+
       - name: Summary
         run: |
           {

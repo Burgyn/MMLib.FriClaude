@@ -57,7 +57,13 @@ done
 [[ -n "$SUBSCRIPTION_ID" && -n "$REPO" ]] || usage 1
 [[ "$MODE" == "identity" || "$MODE" == "app" ]] || { echo "--mode musí byť identity alebo app" >&2; exit 1; }
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "--repo musí byť v tvare owner/repo" >&2; exit 1; }
-[[ -z "$EXPIRES_ON" || "$EXPIRES_ON" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "--expires-on musí byť v tvare YYYY-MM-DD" >&2; exit 1; }
+if [[ -n "$EXPIRES_ON" ]]; then
+  # V režime app identity žijú v Entra ID, nie v RG - zmazanie RG by pipeline nezamklo.
+  [[ "$MODE" == "identity" ]] || { echo "--expires-on funguje len s --mode identity" >&2; exit 1; }
+  parsed="$(date -j -f %Y-%m-%d "$EXPIRES_ON" +%F 2>/dev/null || date -d "$EXPIRES_ON" +%F 2>/dev/null || true)"
+  [[ "$parsed" == "$EXPIRES_ON" ]] || { echo "--expires-on musí byť platný dátum YYYY-MM-DD" >&2; exit 1; }
+  [[ ! "$EXPIRES_ON" < "$(TZ=Europe/Bratislava date +%F)" ]] || { echo "--expires-on nesmie byť v minulosti" >&2; exit 1; }
+fi
 
 step() { printf '\n\033[1;36m━━ %s\033[0m\n' "$*"; }
 ok() { printf '  \033[32m✔\033[0m %s\n' "$*"; }
@@ -137,11 +143,16 @@ for ns in Microsoft.App Microsoft.ContainerRegistry Microsoft.OperationalInsight
 done
 
 step "Resource groups"
-rg_tags=(application=zrnko managed-by=bicep purpose=fri-uniza-demo)
-[[ -n "$EXPIRES_ON" ]] && rg_tags+=(expiresOn="$EXPIRES_ON")
 for env in "${ENVIRONMENTS[@]}"; do
-  az group create -n "rg-zrnko-$env" -l "$LOCATION" --tags "${rg_tags[@]}" environment="$env" -o none
-  ok "rg-zrnko-$env ($LOCATION${EXPIRES_ON:+, zmaže sa $EXPIRES_ON})"
+  rg_tags=(application=zrnko managed-by=bicep purpose=fri-uniza-demo environment="$env")
+  # `group create` prepíše všetky tagy - bez --expires-on zachováme existujúci dátum.
+  expires="$EXPIRES_ON"
+  if [[ -z "$expires" && "$(az group exists -n "rg-zrnko-$env")" == "true" ]]; then
+    expires="$(az group show -n "rg-zrnko-$env" --query "tags.expiresOn" -o tsv)"
+  fi
+  [[ -n "$expires" ]] && rg_tags+=(expiresOn="$expires")
+  az group create -n "rg-zrnko-$env" -l "$LOCATION" --tags "${rg_tags[@]}" -o none
+  ok "rg-zrnko-$env ($LOCATION${expires:+, zmaže sa $expires})"
 done
 
 # Bez asociatívnych polí — skript má bežať aj v bash 3.2 (predvolený na macOS).
@@ -162,6 +173,7 @@ for env in "${ENVIRONMENTS[@]}"; do
     while IFS= read -r subject; do
       i=$((i + 1))
       cred="github-$(gh_env "$env")-$i"
+      [[ "$subject" == *":environment:teardown" ]] && cred="github-teardown"
       if az identity federated-credential show -n "$cred" --identity-name "$name" -g "$rg" >/dev/null 2>&1; then
         ok "federated credential $cred už existuje"
       else

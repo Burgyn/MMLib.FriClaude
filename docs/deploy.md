@@ -261,13 +261,24 @@ Lokálne (s `az login`) to isté: `scripts/release.sh rollback prod [suffix]`.
 
 ### Automaticky (dátum spotreby)
 
-Bootstrap s `--expires-on YYYY-MM-DD` dá obom resource groups tag `expiresOn` a vytvorí GitHub
-environment `teardown` (len z `main`, bez schvaľovania). Workflow **Teardown** beží každý deň o 20:00
-SEČ a v deň `expiresOn` (alebo neskôr) zmaže obe resource groups, každú jej vlastnou identitou.
+Bootstrap s `--expires-on YYYY-MM-DD` (len v režime `--mode identity`, dátum nesmie byť v minulosti)
+dá obom resource groups tag `expiresOn` a vytvorí GitHub environment `teardown` (len z `main`, bez
+schvaľovania). Workflow **Teardown** beží každý deň o 19:00 UTC (v zime 20:00, v lete 21:00) a v deň
+`expiresOn` alebo neskôr zmaže obe resource groups, každú jej vlastnou identitou. GitHub môže
+plánovaný beh oneskoriť, zvyčajne o pár minút.
+
+Opakovaný beh bootstrapu bez `--expires-on` existujúci dátum zachová. Ak RG tag `expiresOn` stratí,
+Teardown skončí chybou (červený beh + e-mail), aby sa na to neprišlo až po mesiaci.
 
 Identity pre GitHub Actions sú v tých istých resource groups a majú práva len na ne, nie na celú
 subscription. Po zmazaní teda pipeline nemá ako sa do Azure prihlásiť a nič nové nevytvorí,
 ani keby ju niekto spustil. Znova to otvorí len ďalší beh bootstrapu účtom s právami Owner.
+Keď sú obe RG preč, Teardown sa sám vypne. Ak ich zmažeš ručne, vypni ho:
+`gh workflow disable teardown.yml`.
+
+> Pozor: job s `environment: teardown` dostane token produkčnej identity bez schvaľovania
+> (inak by sa produkcia v noci nezmazala). Je to bezpečné len preto, že environment povolí
+> iba vetvu `main` a do nej pushuje len vlastník repozitára.
 
 Ručne: Actions → Teardown → Run workflow, `dry_run` len vypíše, čo by sa stalo, `force` zmaže hneď.
 Dátum sa dá posunúť zmenou tagu `expiresOn` na resource groups.

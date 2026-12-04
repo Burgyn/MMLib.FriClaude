@@ -41,10 +41,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Pred bootstrapom s --expires-on environment teardown nemá secrets - nie je čo robiť.
+      - name: Preflight
+        id: pre
+        env:
+          CLIENT_TEST: ${{ secrets.AZURE_CLIENT_ID_TEST }}
+          CLIENT_PROD: ${{ secrets.AZURE_CLIENT_ID_PROD }}
+        run: |
+          if [[ -n "$CLIENT_TEST" && -n "$CLIENT_PROD" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Teardown nie je nastavený (spusti bootstrap-azure.sh --expires-on)."
+          fi
+
       # Každá RG sa maže vlastnou identitou (deployer má Contributor len na svojej RG).
       # Ak identita už neexistuje (RG je preč), prihlásenie zlyhá a krok sa preskočí.
       - name: Azure login (test)
         id: login_test
+        if: ${{ steps.pre.outputs.configured == 'true' }}
         continue-on-error: true
         uses: azure/login@v3
         with:
@@ -62,6 +77,7 @@ jobs:
 
       - name: Azure login (prod)
         id: login_prod
+        if: ${{ !cancelled() && steps.pre.outputs.configured == 'true' }}
         continue-on-error: true
         uses: azure/login@v3
         with:
@@ -71,22 +87,21 @@ jobs:
 
       - name: rg-zrnko-prod
         id: prod
-        if: ${{ steps.login_prod.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.login_prod.outcome == 'success' }}
         env:
           FORCE: ${{ inputs.force }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: scripts/teardown-rg.sh rg-zrnko-prod
 
       - name: Disable this workflow
-        if: ${{ steps.test.outputs.gone == 'true' && steps.prod.outputs.gone == 'true' }}
+        if: ${{ !cancelled() && steps.test.outputs.gone == 'true' && steps.prod.outputs.gone == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh workflow disable teardown.yml --repo "$GITHUB_REPOSITORY"
           echo "🔒 Obe resource groups sú preč, teardown je vypnutý." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Fail if nothing could log in
-        if: ${{ steps.login_test.outcome != 'success' && steps.login_prod.outcome != 'success' }}
+      - name: Login warnings
+        if: ${{ !cancelled() && steps.pre.outputs.configured == 'true' && (steps.login_test.outcome == 'failure' || steps.login_prod.outcome == 'failure') }}
         run: |
-          echo "::error::Ani jedna identita sa neprihlásila. Ak sú RG už zmazané, vypni workflow: gh workflow disable teardown.yml"
-          exit 1
+          echo "::warning::Niektorá identita sa neprihlásila. Ak sú obe RG už zmazané, vypni workflow: gh workflow disable teardown.yml"

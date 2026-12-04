@@ -8,7 +8,9 @@
 #   --dry-run  len vypíše, čo by urobil
 # Rovnako sa dajú zapnúť premennými prostredia FORCE=true a DRY_RUN=true (workflow).
 #
-# Do $GITHUB_OUTPUT zapíše gone=true, ak resource group po behu neexistuje.
+# Do $GITHUB_OUTPUT zapíše gone=true, ak resource group neexistuje alebo Azure prijal
+# jej zmazanie. RG bez tagu expiresOn je chyba (exit 1) - tag sa niekde stratil
+# a bez neho by sa prostredie nikdy nezmazalo.
 # =============================================================================
 set -euo pipefail
 
@@ -23,6 +25,8 @@ for arg in "$@"; do
     *) echo "Neznámy parameter: $arg" >&2; exit 1 ;;
   esac
 done
+POLL_SECONDS="${POLL_SECONDS:-15}"
+POLL_TIMES="${POLL_TIMES:-120}"
 
 output() { [[ -n "${GITHUB_OUTPUT:-}" ]] && echo "$1" >>"$GITHUB_OUTPUT"; return 0; }
 summary() { echo "$1"; [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "$1" >>"$GITHUB_STEP_SUMMARY"; return 0; }
@@ -38,9 +42,9 @@ today="$(TZ=Europe/Bratislava date +%F)"
 
 if [[ "$FORCE" != true ]]; then
   if [[ -z "$expires" ]]; then
-    summary "⏸️ $RG nemá tag expiresOn, nechávam ju tak"
+    summary "❌ $RG nemá tag expiresOn - doplň ho (az group update -n $RG --set tags.expiresOn=YYYY-MM-DD) alebo spusti teardown s force"
     output "gone=false"
-    exit 0
+    exit 1
   fi
   if [[ "$today" < "$expires" ]]; then
     summary "⏳ $RG sa zmaže $expires (dnes je $today)"
@@ -56,6 +60,21 @@ if [[ "$DRY_RUN" == true ]]; then
 fi
 
 echo "Mažem $RG (expiresOn: ${expires:-žiadny}, force: $FORCE)…"
-az group delete -n "$RG" --yes
-summary "🗑️ $RG zmazaná"
+az group delete -n "$RG" --yes --no-wait
 output "gone=true"
+
+# Identita, ktorou sme prihlásení, je v mazanej RG - počas mazania môže prestať fungovať,
+# preto chyby pri čakaní ignorujeme. Zmazanie je už prijaté.
+for _ in $(seq "$POLL_TIMES"); do
+  exists="$(az group exists -n "$RG" 2>/dev/null || echo unknown)"
+  if [[ "$exists" == "false" ]]; then
+    summary "🗑️ $RG zmazaná"
+    exit 0
+  fi
+  if [[ "$exists" != "true" ]]; then
+    summary "🗑️ $RG sa maže (identita už neexistuje, Azure to dokončí sám)"
+    exit 0
+  fi
+  sleep "$POLL_SECONDS"
+done
+summary "🗑️ $RG sa ešte maže, Azure to dokončí sám"
