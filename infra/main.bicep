@@ -97,6 +97,7 @@ var names = {
   sqlServer: 'sql-zrnko-${environmentName}-${sqlSuffix}'
   serviceBus: 'sbns-zrnko-${environmentName}-${suffix}'
   storage: 'stzrnko${environmentName}${suffix}'
+  redis: 'redis-zrnko-${environmentName}-${suffix}'
   containerAppsEnvironment: 'cae-zrnko-${environmentName}'
   staticWebApp: 'stapp-zrnko-${environmentName}'
 }
@@ -255,6 +256,16 @@ module storage 'modules/storage.bicep' = {
     tags: tags
     name: names.storage
     blobContributorPrincipalId: identity.outputs.principalId
+  }
+}
+
+// Redis zatiaľ žiadna služba nepoužíva (žiadny connection string ani rola) - je len medzi zdrojmi.
+module redis 'modules/redis.bicep' = {
+  name: 'redis'
+  params: {
+    location: location
+    tags: tags
+    name: names.redis
   }
 }
 
@@ -439,6 +450,7 @@ output acrLoginServer string = registry.outputs.loginServer
 output containerAppsEnvironmentName string = containerAppsEnvironment.outputs.name
 output containerAppsDefaultDomain string = defaultDomain
 output managedIdentityClientId string = identity.outputs.clientId
+output redisHostName string = redis.outputs.hostName
 output sqlServerFqdn string = sql.outputs.fullyQualifiedDomainName
 output serviceBusNamespace string = serviceBus.outputs.fullyQualifiedNamespace
 output blobEndpoint string = storage.outputs.blobEndpoint

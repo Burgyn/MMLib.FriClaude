@@ -101,7 +101,8 @@ Hrubý odhad pre West Europe (SQL vo France Central, ceny porovnateľné), pay-a
 | Container Registry Basic | ~5 | ~5 | |
 | Log Analytics + App Insights | ~5 | ~5 | denný strop 1 / 2 GB |
 | Storage, Static Web App (Free) | <1 | <1 | |
-| **Spolu** | **~20** | **~55** | **~2,5 USD/deň za obe prostredia** |
+| Azure Managed Redis Balanced_B0 | ~14 | ~14 | bez HA, 0,019 USD/h, platí sa stále (neškáluje na nulu); appka ho zatiaľ nepoužíva |
+| **Spolu** | **~34** | **~69** | **~3,4 USD/deň za obe prostredia** |
 
 Škálovanie na nulu platí pre revízie vytvorené z aktuálneho Bicepu. Staršie revízie v prod
 (`production`, `previous`) si nechávajú pôvodné minimum replík, kým ich release nenahradí
@@ -118,6 +119,15 @@ Free tier má limit **10 databáz na subscription** (Zrnko potrebuje 2 × 6) a d
 (`sqlUseFreeLimit = true` v `main.test.bicepparam`), ktorý sa naživo neukazuje. Prod ostáva na Basic.
 Free tier sa dá zapnúť len pri vytvorení databázy - existujúcu Basic databázu neprevedie.
 Elastic pool sa nevyplatí: najmenší Basic pool (50 eDTU) ≈ 75 USD/mesiac a free databázy v ňom byť nemôžu.
+
+### Redis
+
+Redis je **Azure Managed Redis** (`infra/modules/redis.bicep`), nie Azure Cache for Redis - tá je
+na dôchodku a novým zákazníkom už nové cache nevytvorí. Najmenší SKU `Balanced_B0` (0,5 GB) bez
+vysokej dostupnosti, prístupové kľúče vypnuté (len Entra ID). Žiadna služba ho zatiaľ nepoužíva,
+preto nemá connection string v appkách ani rolu pre managed identity. Hostname je vo výstupe
+`redisHostName`. Pred prvým nasadením musí byť v subscription zaregistrovaný provider
+`Microsoft.Cache` (robí to `scripts/bootstrap-azure.sh`).
 
 ## Jednorazové nastavenie
 
