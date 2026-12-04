@@ -142,7 +142,7 @@ Administrator) do subscription.
      smie priraďovať len roly AcrPull, Service Bus Data Owner a Storage Blob Data Contributor
      (presne tie, ktoré priraďuje Bicep). Prod deployer má navyše Reader + AcrPull na
      `rg-zrnko-test` (import otestovaných image),
-   - GitHub environments `test` a `production` (production len z vetvy `main`) a secrets
+   - GitHub environments `test` a `production` (obe len z vetvy `main`) a secrets
      `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (repo-level = test identita
      pre joby bez environment; environment-level pre `test` a `production`).
 

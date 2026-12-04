@@ -205,18 +205,30 @@ assign_role "$(get_id PRINCIPAL_ID prod)" "$ROLE_READER" "$test_scope"
 assign_role "$(get_id PRINCIPAL_ID prod)" "$ROLE_ACR_PULL" "$test_scope"
 
 step "GitHub environments a secrets ($REPO)"
-gh api -X PUT "repos/$REPO/environments/test" --silent
-ok "environment test"
+main_only_policy='{"protected_branches":false,"custom_branch_policies":true}'
 
-production_body='{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+allow_main_only() { # <environment> - pridá pravidlo pre main, ak ešte nie je
+  local existing
+  existing="$(gh api "repos/$REPO/environments/$1/deployment-branch-policies" --jq '.branch_policies[].name')"
+  if ! grep -qx main <<<"$existing"; then
+    gh api -X POST "repos/$REPO/environments/$1/deployment-branch-policies" \
+      -f name=main -f type=branch --silent
+  fi
+}
+
+jq -cn --argjson p "$main_only_policy" '{deployment_branch_policy: $p}' \
+  | gh api -X PUT "repos/$REPO/environments/test" --input - --silent
+allow_main_only test
+ok "environment test (nasadenie len z main)"
+
+production_body="$(jq -cn --argjson p "$main_only_policy" '{deployment_branch_policy: $p}')"
 if [[ "$APPROVER_SELF" == true ]]; then
   me="$(gh api user --jq .id)"
-  production_body="$(jq -cn --argjson id "$me" \
-    '{reviewers: [{type: "User", id: $id}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}')"
+  production_body="$(jq -cn --argjson id "$me" --argjson p "$main_only_policy" \
+    '{reviewers: [{type: "User", id: $id}], deployment_branch_policy: $p}')"
 fi
 gh api -X PUT "repos/$REPO/environments/production" --input - --silent <<<"$production_body"
-gh api -X POST "repos/$REPO/environments/production/deployment-branch-policies" \
-  -f name=main -f type=branch --silent 2>/dev/null || true
+allow_main_only production
 ok "environment production (nasadenie len z main$([[ "$APPROVER_SELF" == true ]] && echo ", schvaľuješ ty"))"
 
 set_secrets() { # <scope args...>
